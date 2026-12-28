@@ -2,30 +2,34 @@
 
 /* Colours in one place */
 :root {
-  --bg: #f2f2f7;
+  --bar: #1b7f3a;            /* the top bar, in light and dark mode */
+  --text-on-bar: #ffffff;
+  --bg: #f1f4f1;
   --card: #ffffff;
-  --text: #111111;
-  --muted: #6c6c70;
-  --line: #d1d1d6;
-  --red: #d70015;
-  --accent: #1b7f3a;        /* background of the top bar */
-  --accent-text: #1b7f3a;   /* text and icons in the main colour */
-  --text-on-color: #ffffff; /* text on top of --accent */
-  --chart: #1b7f3a;         /* lines and bars of the charts */
+  --field: #edf1ed;          /* fields and buttons inside a card */
+  --text: #111412;
+  --muted: #5c655f;
+  --line: #d9dfda;
+  --red: #c70013;
+  --accent: #1b7f3a;         /* the main colour: chosen things, buttons, charts */
+  --accent-soft: #a9d0b5;    /* the bars of the older weeks */
+  --text-on-accent: #ffffff;
   color-scheme: light dark;
 }
 
 /* The phone is in dark mode */
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #000000;
-    --card: #1c1c1e;
-    --text: #f2f2f7;
-    --muted: #a1a1a6;
-    --line: #38383a;
+    --bg: #0d0f0e;
+    --card: #1a1d1b;
+    --field: #262b28;
+    --text: #f3f5f3;
+    --muted: #9da59f;
+    --line: #2a2e2b;
     --red: #ff6961;
-    --accent-text: #30d158; /* lighter, to be readable on black */
-    --chart: #28b04a;
+    --accent: #3ecf6b;       /* lighter, to be readable on black */
+    --accent-soft: #2f5a3e;
+    --text-on-accent: #07210f;
   }
 }
 
@@ -41,7 +45,7 @@ body {
 button, input, select { font-family: inherit; }
 button { touch-action: manipulation; } /* fast taps on + do not zoom the page */
 
-/* React draws inside #root: top bar, screens and tab bar, one below the other.
+/* React draws inside #root: the screens and the tab bar, one below the other.
    100dvh = the real visible height of the screen. */
 #root {
   height: 100dvh;
@@ -50,7 +54,7 @@ button { touch-action: manipulation; } /* fast taps on + do not zoom the page */
   flex-direction: column;
   /* env(safe-area-inset-top) = space taken by the clock and the Dynamic Island */
   padding-top: env(safe-area-inset-top);
-  background: var(--accent);
+  background: var(--bar);
 }
 
 /* Opened from the home screen, iOS counts 100dvh without the clock area,
@@ -62,52 +66,90 @@ button { touch-action: manipulation; } /* fast taps on + do not zoom the page */
   }
 }
 
-/* ---------- Top bar (TopBar.jsx) ---------- */
-.top_bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 60px;
-  padding: 0 16px 6px;
-  color: var(--text-on-color);
-}
-.top_bar h1 { margin: 0; font-size: 26px; animation: title_in 0.3s; }
-@keyframes title_in { from { opacity: 0; } }
-
 /* ---------- Screens (SwipeScreens.jsx) ---------- */
 /* Side by side; scroll-snap stops each swipe on one whole screen */
 .screens {
-  flex: 1; /* all the height that the two bars leave free */
+  flex: 1; /* all the height that the tab bar leaves free */
+  min-height: 0;
   display: flex;
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
-  overscroll-behavior-x: contain;
+  overscroll-behavior-x: none;
   scrollbar-width: none;
   background: var(--bg);
-  border-radius: 22px 22px 0 0; /* round corners against the top bar */
 }
-
 .screen {
   flex: 0 0 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   scroll-snap-align: start;
   scroll-snap-stop: always; /* one swipe = one screen, never skip one */
-  overflow-y: auto;         /* each screen scrolls up/down on its own */
-  padding: 16px;
 }
 
+/* ---------- Top bar of each screen (ScreenFrame.jsx) ---------- */
+.top_bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 88px;
+  padding: 8px 18px 12px;
+  background: var(--bar);
+  color: var(--text-on-bar);
+}
+.top_bar_main { flex: 1; min-width: 0; }
+.top_bar h1 { margin: 0; font-size: 28px; line-height: 1.15; overflow-wrap: anywhere; }
+.subtitle { font-size: 15px; }
+.pill {
+  flex: none;
+  padding: 9px 14px;
+  border: none;
+  border-radius: 20px;
+  background: var(--text-on-bar);
+  color: var(--bar);
+  font-size: 15px;
+  font-weight: 600;
+}
+button.pill { min-height: 44px; border-radius: 22px; }
+
+/* The part below the bar scrolls up/down, each screen on its own */
+.screen_body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px 16px; }
+.screen_body > h2 { margin: 20px 0 12px; font-size: 20px; }
+
 /* ---------- Cards ---------- */
-.card { margin: 0 0 12px; padding: 16px; border-radius: 16px; background: var(--card); }
+.card { margin: 0 0 12px; padding: 16px; border-radius: 18px; background: var(--card); }
 .card h2 { margin: 0 0 12px; font-size: 20px; }
 .card strong { font-size: 17px; overflow-wrap: anywhere; }
-.card input, .card select { background: var(--bg); }
+.card input, .card select { background: var(--field); }
 .muted { color: var(--muted); }
 
 /* ---------- Lists ---------- */
 .list { padding: 0 16px; list-style: none; }
 .row { display: flex; align-items: center; gap: 12px; padding: 12px 0; font-size: 14px; }
 .row_main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.row + .row { border-top: 1px solid var(--line); }
+.row + .row, .fold_row + .fold_row:not(.card) { border-top: 1px solid var(--line); }
+
+/* ---------- A row that opens (FoldRow.jsx) ---------- */
+.fold_row summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  list-style: none; /* the browser's own arrow */
+  cursor: pointer;
+}
+.fold_row summary::-webkit-details-marker { display: none; }
+.fold_row .side_text { flex: none; font-weight: 600; }
+.fold_row summary .muted { font-size: 14px; }
+.fold_row summary .icon { width: 20px; flex: none; color: var(--accent); }
+.fold_row[open] > summary .icon { transform: rotate(90deg); }
+/* Closed: the second line is cut, so every row has the same height */
+.fold_row:not([open]) summary .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* ---------- Fields and buttons ---------- */
 input, select {
@@ -130,11 +172,11 @@ button.primary, button.secondary, button.danger {
   border: none;
   border-radius: 12px;
   background: none;
-  color: var(--accent-text);
+  color: var(--accent);
   font-size: 17px;
   font-weight: 600;
 }
-button.primary { background: var(--accent); color: var(--text-on-color); }
+button.primary { background: var(--accent); color: var(--text-on-accent); }
 button.danger { color: var(--red); }
 
 /* A button that looks like a text */
@@ -142,7 +184,7 @@ button.link {
   padding: 10px 0; /* a bigger area to tap */
   border: none;
   background: none;
-  color: var(--accent-text);
+  color: var(--accent);
   font-size: 15px;
   font-weight: 600;
   text-align: left;
@@ -155,68 +197,143 @@ button.round {
   border: 1px solid var(--line);
   border-radius: 50%;
   background: none;
-  color: var(--accent-text);
+  color: var(--accent);
   font-size: 22px;
 }
-button.round.active { background: var(--accent); color: var(--text-on-color); }
-.set_row button.round:not(.active) { color: var(--muted); }
+button.round.active { background: var(--accent); color: var(--text-on-accent); }
 
-/* ---------- "Plans" screen (PlansScreen.jsx) ---------- */
-.day_picker { display: flex; gap: 4px; }
+/* ---------- The days (DayPicker.jsx) ---------- */
+.day_picker { display: flex; gap: 4px; margin-bottom: 14px; }
 .day_picker button {
   flex: 1 1 0; /* every day with the same width */
   min-width: 0;
-  height: 52px;
-  padding: 4px 0 0;
+  padding: 7px 0 2px;
   border: none;
-  border-radius: 12px;
-  background: var(--card);
+  border-radius: 13px;
+  background: none;
   color: var(--text);
-  font-size: 14px;
+  font-size: 13px;
 }
-.day_picker button.active { background: var(--accent); color: var(--text-on-color); font-weight: 600; }
-.day_picker span { display: block; height: 16px; line-height: 16px; } /* the dot */
+.day_picker strong { display: block; font-size: 18px; }
+.day_picker span { display: block; height: 16px; line-height: 16px; color: var(--accent); } /* the dot */
+.day_picker button.active { background: var(--accent); }
+.day_picker button.active, .day_picker .active span { color: var(--text-on-accent); }
+.day_picker button:disabled { opacity: 0.4; }
 
-.plan_exercise { display: flex; flex-direction: column; gap: 4px; }
-.plan_title { display: flex; align-items: center; gap: 8px; }
-.plan_title strong { flex: 1; min-width: 0; }
-.plan_title button { flex: 0 0 44px; }
-.plan_exercise button.danger { padding: 10px 0 0; font-size: 15px; }
-.steppers { display: flex; gap: 12px; margin-top: 8px; }
+/* ---------- "Plans" screen (PlansScreen.jsx) ---------- */
+.plan_exercise { padding: 12px 0; }
+.steppers { display: flex; gap: 12px; margin-top: 12px; }
+.plan_actions { display: flex; gap: 8px; margin-top: 12px; }
+.plan_actions button { flex: 0 0 44px; }
+.plan_actions button.danger { flex: none; width: auto; margin-left: auto; padding: 0 4px; font-size: 15px; }
 
 /* The name above, and below it: - number + (NumberStepper.jsx) */
 .stepper { flex: 1; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; }
 .stepper span { grid-column: 1 / -1; margin-bottom: 4px; font-size: 14px; }
 .stepper strong { font-size: 20px; }
-.stepper button, .plan_title button {
+.stepper button, .plan_actions button:not(.danger) {
   height: 44px;
   border: none;
   border-radius: 12px;
-  background: var(--bg);
-  color: var(--accent-text);
+  background: var(--field);
+  color: var(--accent);
   font-size: 22px;
 }
-.stepper button:disabled, .plan_title button:disabled { opacity: 0.3; }
+.stepper button:disabled, .plan_actions button:disabled { opacity: 0.3; }
 
 /* ---------- "Workout" screen (WorkoutScreen.jsx) ---------- */
-.date_row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-.date_row input { flex: 1; min-width: 0; margin: 0; appearance: none; }
-.other_day { display: block; }
-.screen > h2 { margin: 20px 0 12px; font-size: 20px; }
+/* The date, in the top bar: looks like a text, and a tap opens the calendar.
+   No height of its own: with one, the iPhone puts the date at the top of it. */
+.date_row { display: flex; align-items: center; gap: 14px; }
+.date_field { position: relative; display: flex; align-items: center; gap: 6px; }
+.date_field .icon { width: 18px; height: 18px; }
+.date_field input {
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 5px 0;
+  border: none;
+  appearance: none;
+  background: none;
+  color: inherit;
+  font-size: 16px; /* less than this and the iPhone zooms in */
+}
+.date_field input::-webkit-date-and-time-value { margin: 0; text-align: left; }
+/* On a computer and on Android, the button of the calendar covers the whole field */
+.date_field input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  opacity: 0;
+}
+.date_row button.link { padding: 5px 0; color: inherit; text-decoration: underline; }
 
-.workout_exercise { display: flex; flex-direction: column; gap: 6px; }
-.workout_exercise > .muted { font-size: 14px; }
+.plan_choice { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 15px; }
+.plan_choice select {
+  width: auto;
+  height: 36px;
+  margin: 0;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 600;
+}
+.other_day { margin: 0 0 12px; font-size: 14px; }
 
 /* One set: number, weight, reps, "✓" (SetRow.jsx) */
 .set_row {
   display: grid;
-  grid-template-columns: 20px 1fr 1fr 44px;
+  grid-template-columns: 18px 1fr 1fr 36px;
   align-items: center;
   gap: 10px;
-  text-align: center;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
 }
-.set_row input { height: 44px; margin: 0; text-align: center; }
-.set_row input[aria-invalid="true"] { border-color: var(--red); }
+.workout_exercise[open] summary { margin-bottom: 10px; }
+.set_field {
+  min-width: 0;
+  height: 40px;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--field);
+  line-height: 38px;
+}
+.set_field input {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 38px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  outline: none; /* the frame is around the whole .set_field */
+  background: none;
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.set_field span { font-size: 14px; }
+.set_field:focus-within { border-color: var(--accent); }
+.set_field:has([aria-invalid="true"]) { border-color: var(--red); }
+/* Done: only the numbers, without the look of a field */
+.set_row.done .set_field:not(:focus-within) { background: none; }
+.set_row button.round {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 2px solid var(--muted);
+  font-size: 17px;
+  font-weight: 700;
+}
+.set_row button.round.active { border-color: var(--accent); }
+.set_row button.round::after { content: ""; position: absolute; inset: -8px; } /* a bigger area to tap */
 /* Below the whole row: why the set was not saved */
 .set_row p { grid-column: 1 / -1; margin: 0 0 6px; color: var(--red); font-size: 14px; }
 
@@ -227,6 +344,21 @@ button.round.active { background: var(--accent); color: var(--text-on-color); }
 .stat_tiles div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
 .stat_tiles dt { font-size: 13px; }
 .stat_tiles dd { margin: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.stat_tiles.first_big { align-items: flex-end; }
+.stat_tiles.first_big div:first-child { flex-grow: 1.6; }
+.stat_tiles.first_big div:first-child dd { font-size: 30px; line-height: 1.1; }
+
+/* The name of the exercise: a menu that looks like a title */
+.progress_card .title_menu {
+  height: 40px;
+  margin-left: -4px; /* the browser leaves 4px before the text of a menu */
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 18px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
 
 .chart { width: 100%; height: 190px; }
 .chart svg:focus:not(:focus-visible) { outline: none; } /* no frame after a tap */
@@ -254,19 +386,17 @@ button.round.active { background: var(--accent); color: var(--text-on-color); }
 .own_exercise input, .own_exercise select { margin: 4px 0 12px; }
 
 /* ---------- Exercise list (ExerciseList.jsx) ---------- */
-/* Stays at the top while the list scrolls below it. The -16px cancel the
-   padding of .screen, so no exercise is seen around it. */
+/* Stays at the top while the list scrolls below it. The negative numbers cancel
+   the padding of .screen_body, so no exercise is seen around it. */
 .exercise_search {
   position: sticky;
-  top: -16px;
-  margin: -16px -16px 0;
-  padding: 16px 16px 8px;
+  z-index: 1;
+  top: -14px;
+  margin: -14px -16px 0;
+  padding: 14px 16px 8px;
   background: var(--bg);
 }
-.exercise_search p { margin: 0; font-size: 14px; }
-.list_title { display: flex; align-items: center; justify-content: space-between; }
-.list_title h2 { margin: 0; font-size: 20px; }
-.main_muscles { color: var(--accent-text); font-weight: 600; }
+.main_muscles { color: var(--accent); font-weight: 600; }
 
 /* ---------- Tab bar (TabBar.jsx) ---------- */
 .tab_bar {
@@ -285,7 +415,7 @@ button.round.active { background: var(--accent); color: var(--text-on-color); }
   color: var(--muted);
   font-size: 11px;
 }
-.tab_bar button.active { color: var(--accent-text); font-weight: 600; }
+.tab_bar button.active { color: var(--accent); font-weight: 600; }
 .tab_bar .icon { display: block; margin: 0 auto 2px; }
 
 /* ---------- Icons (Icon.jsx) ---------- */

@@ -70,6 +70,8 @@ function writeInField(field, value) {
 const findAll = (selector) => [...document.querySelectorAll(selector)];
 const find = (selector) => document.querySelector(selector);
 const getSearchField = () => find(".exercise_search input");
+// In Plans: "+ Add"; in the list of exercises: "Done"
+const getPlansButton = () => find(".screen:nth-child(2) .top_bar button");
 const getAreaMenu = () => find(".exercise_search select");
 const countRows = () => findAll(".exercise_search ~ .list .row").length;
 
@@ -77,7 +79,7 @@ const countRows = () => findAll(".exercise_search ~ .list .row").length;
 async function openEmptyPlan() {
   find(".own_exercise button.secondary")?.click();
   await wait(50);
-  find(".list_title button")?.click();
+  if (getSearchField()) getPlansButton().click();
   await wait(50);
   useAppData.setState({ plan_exercises: [], own_exercises: [], workout_sets: [] });
   findAll(".screen:nth-child(2) .day_picker button")[0].click();
@@ -86,7 +88,7 @@ async function openEmptyPlan() {
 
 async function openExerciseList() {
   if (getSearchField()) return;
-  find(".screen button.primary").click();
+  getPlansButton().click();
   await waitUntil(getSearchField, "the exercise list did not open");
 }
 
@@ -97,15 +99,14 @@ async function clearSearch() {
   await wait(100);
 }
 
-// The title, the lit button and the screen in view must be the same tab
+// The lit button and the screen in view must be the same tab
 function isTabInView(tab_index) {
   const screens_element = find(".screens");
   const tab_button = findAll(".tab_bar button")[tab_index];
   return (
     Math.abs(screens_element.scrollLeft - tab_index * screens_element.clientWidth) < 2 &&
     tab_button.classList.contains("active") &&
-    findAll(".tab_bar .active").length === 1 &&
-    find(".top_bar h1").textContent === tab_button.textContent
+    findAll(".tab_bar .active").length === 1
   );
 }
 
@@ -118,6 +119,7 @@ const screen_tests = {
       findAll(".tab_bar button")[tab_index].click();
       await waitUntil(() => isTabInView(tab_index), `tab ${tab_index} did not open`);
     }
+    check(findAll(".screen > .top_bar h1").length === tab_count, "a screen has no title");
   },
 
   async "tabs: 40 very fast taps end on the last one"() {
@@ -131,8 +133,8 @@ const screen_tests = {
 
   async "layout: nothing is wider than the screen"() {
     check(document.documentElement.scrollWidth <= window.innerWidth, "the page is too wide");
-    for (const screen_element of findAll(".screen")) {
-      check(screen_element.scrollWidth <= screen_element.clientWidth, "a screen is too wide");
+    for (const element of findAll(".screen, .top_bar, .screen_body, .card")) {
+      check(element.scrollWidth <= element.clientWidth, `too wide: ${element.className}`);
     }
   },
 
@@ -169,7 +171,7 @@ const screen_tests = {
 
   async "search: a new search goes back to the top"() {
     await clearSearch();
-    const screen_element = getSearchField().closest(".screen");
+    const screen_element = getSearchField().closest(".screen_body");
     screen_element.scrollTop = 3000;
     await wait(100);
     writeInField(getSearchField(), "press");
@@ -179,7 +181,7 @@ const screen_tests = {
 
   async "search: Show more reaches the last exercise"() {
     await clearSearch();
-    const total_count = Number(find(".exercise_search p").textContent.split(":")[1]);
+    const total_count = Number(find(".screen:nth-child(2) .subtitle").textContent.split(":")[1]);
     while (find(".show_more")) {
       find(".show_more").click();
       await wait(20);
@@ -210,7 +212,7 @@ const screen_tests = {
     await clearSearch();
     for (const round_button of findAll(".row .round").slice(0, 5)) round_button.click();
     await waitUntil(() => findAll(".round.active").length === 5, "not 5 chosen exercises");
-    find(".list_title button").click();
+    getPlansButton().click();
     await waitUntil(() => findAll(".plan_exercise").length === 5, "Monday does not have 5");
     findAll(".screen:nth-child(2) .day_picker button")[1].click();
     await waitUntil(() => findAll(".plan_exercise").length === 0, "Tuesday is not empty");
@@ -275,8 +277,10 @@ const screen_tests = {
     find(".own_exercise button.primary").click();
     await waitUntil(() => find(".row .round.active"), "it was not created");
     await screen_tests["layout: nothing is wider than the screen"]();
-    find(".list_title button").click();
+    getPlansButton().click();
     await waitUntil(() => find(".plan_exercise"), "it is not in the plan");
+    find(".plan_exercise summary").click();
+    await waitUntil(() => find(".plan_exercise[open]"), "it did not open");
     await screen_tests["layout: nothing is wider than the screen"]();
   },
 
@@ -393,15 +397,64 @@ const screen_tests = {
     useAppData.setState({
       plan_exercises: [{ day: other_day, exerciseId: "Leg_Press", sets: 1, reps: 10 }],
     });
-    const day_buttons = findAll(".screen:nth-child(1) .day_picker button");
-    day_buttons[other_day].click();
+    writeInField(getPlanMenu(), other_day);
     await waitUntil(() => find(".other_day"), "it does not say the date");
     find(".set_row .round").click();
     await waitUntil(() => getSets().length === 1, "it was not saved");
     check(getSets()[0].date === getDateKey(new Date()), "it was saved in another date");
-    day_buttons[today].click();
+    writeInField(getPlanMenu(), today);
     await waitUntil(() => !find(".other_day"), "the text did not go away");
     check(findAll(".workout_exercise").length === 1, "what was done today is not there");
+  },
+
+  async "workout: the week of an old date, and no day after today"() {
+    await openWorkout();
+    const today_day = getWeekDay(new Date());
+    const getDays = () => findAll(".screen:nth-child(1) .day_picker button");
+    getDays().forEach((button, day) => {
+      check(button.disabled === day > today_day, `day ${day} is wrong in this week`);
+    });
+    writeInField(getDateField(), getOldDate(14));
+    await waitUntil(() => getDays().every((button) => !button.disabled), "an old day is closed");
+    for (let day = 0; day < 7; day++) {
+      getDays()[day].click();
+      const expected_date = getOldDate(14 + today_day - day);
+      await waitUntil(() => getDateField().value === expected_date, `day ${day}: wrong date`);
+      const number = Number(expected_date.slice(-2));
+      check(getDays()[day].textContent.includes(number), `day ${day}: wrong number`);
+      check(Number(getPlanMenu().value) === day, `day ${day}: the plan of another day`);
+    }
+    find(".date_row .link").click();
+    await waitUntil(() => !find(".date_row .link"), "it did not go back to today");
+  },
+
+  async "workout: only one exercise is open, 60 fast taps, and what you typed stays"() {
+    await openWorkout();
+    const ids = ["Barbell_Squat", "Leg_Press", "Pullups"];
+    const day = getWeekDay(new Date());
+    useAppData.setState({
+      plan_exercises: ids.map((id) => ({ day, exerciseId: id, sets: 2, reps: 10 })),
+    });
+    const getTitles = () => findAll(".workout_exercise summary");
+    await waitUntil(() => getTitles().length === 3, "there are not 3");
+    const getOpen = () => findAll(".workout_exercise").map((card) => (card.open ? 1 : 0)).join("");
+    check(getOpen() === "100", `it starts with ${getOpen()}`);
+    writeInField(find(".set_row input"), "33");
+    for (let count = 0; count < 60; count++) {
+      getTitles()[count % 3].click();
+      await wait(0);
+      await waitUntil(() => !getOpen().replace("1", "").includes("1"), "two are open");
+    }
+    check(find(".set_row input").value === "33", "what was typed is lost");
+    getTitles()[0].click();
+    await waitUntil(() => getOpen() === "100", `now open: ${getOpen()}`);
+    for (const done_button of findAll(".workout_exercise:first-of-type .round")) {
+      done_button.click();
+      await wait(20);
+    }
+    check(getOpen() === "100", "it closed when it was finished");
+    check(find(".top_bar .pill").textContent === "2/6", "the count at the top is wrong");
+    check(isTabInView(0), "it left the workout");
   },
 
   async "workout: a day without exercises sends you to Plans"() {
@@ -419,7 +472,7 @@ const screen_tests = {
     useAppData.setState({ plan_exercises: ids.map(makePlan) });
     await waitUntil(() => findAll(".plan_exercise").length === 3, "there are not 3");
     const getOrder = () => useAppData.getState().plan_exercises.map((item) => item.exerciseId);
-    const getArrows = () => findAll(".plan_title button");
+    const getArrows = () => findAll(".plan_actions button:not(.danger)");
     check(getArrows()[0].disabled && getArrows()[5].disabled, "the ends can still move");
     getArrows()[1].click(); // the first one down
     await waitUntil(() => getOrder().join() === "Leg_Press,Barbell_Squat,Pullups", "wrong order");
@@ -442,7 +495,7 @@ const screen_tests = {
     await wait(50);
     find(".row .round").click();
     await waitUntil(() => find(".row .round.active"), "it was not chosen");
-    find(".list_title button").click();
+    getPlansButton().click();
     await waitUntil(() => find(".plan_exercise"), "it is not in the plan");
     const getSeconds = () => findAll(".stepper strong")[1].textContent;
     check(getSeconds() === "30", `it starts with ${getSeconds()} seconds`);
@@ -456,7 +509,7 @@ const screen_tests = {
     check(findAll(".set_row input")[1].value === "35", "it does not suggest 35 seconds");
     find(".set_row .round").click();
     await waitUntil(() => getMetricMenu()?.value === "longest_time", "it does not show the time");
-    check(getTiles()[3].endsWith("35 s"), "the record is not in seconds");
+    check(getTiles()[0].endsWith("35 s"), "the record is not in seconds");
   },
 
   // Step 5
@@ -468,11 +521,11 @@ const screen_tests = {
   async "progress: one workout has no line, the second one draws it"() {
     await openProgress([makeSet("Barbell_Squat", 0, 60, 10)]);
     await waitUntil(() => findAll(".progress_card").length === 2, "the screen is empty");
-    check(findAll(".recharts-line").length === 0, "a line with only one point");
+    check(findAll(".recharts-area").length === 0, "a line with only one point");
     await openProgress([makeSet("Barbell_Squat", 0, 60, 10), makeSet("Barbell_Squat", 7, 50, 10)]);
-    await waitUntil(() => findAll(".recharts-line-dot").length === 2, "there are not 2 points");
-    check(getTiles()[3].includes("60"), "the record is wrong");
-    check(getTiles()[4].includes("+10"), "the change is wrong");
+    await waitUntil(() => findAll(".recharts-area-dot").length === 2, "there are not 2 points");
+    check(getTiles()[0].includes("60"), "the record is wrong");
+    check(getTiles()[1].includes("+10"), "the change is wrong");
   },
 
   async "progress: a set done in Workout appears at once"() {
@@ -480,8 +533,8 @@ const screen_tests = {
     writeInField(find(".set_row input"), "87,5");
     await wait(10);
     find(".set_row .round").click();
-    await waitUntil(() => getTiles()[3]?.includes("87"), "the new record is not there");
-    check(getTiles()[0].endsWith("1") && getTiles()[1].endsWith("1"), "this week is wrong");
+    await waitUntil(() => getTiles()[0]?.includes("87"), "the new record is not there");
+    check(getTiles()[3].endsWith("1") && getTiles()[4].endsWith("1"), "this week is wrong");
   },
 
   async "progress: an exercise without weight only shows its reps"() {
@@ -506,7 +559,7 @@ const screen_tests = {
       for (const { value } of [...getMetricMenu().options]) {
         writeInField(getMetricMenu(), value);
         await wait(100);
-        const line_path = find(".recharts-line-curve")?.getAttribute("d") ?? "";
+        const line_path = find(".recharts-area-curve")?.getAttribute("d") ?? "";
         check(line_path.length > 1000 && !line_path.includes("NaN"), `${exercise_id} ${value}: no line`);
         await screen_tests["layout: nothing is wider than the screen"]();
       }
@@ -529,11 +582,11 @@ const screen_tests = {
     await waitUntil(() => countBars() === 8, `${countBars()} bars, not 8`);
     writeInField(getWeeksMenu(), "all");
     await waitUntil(() => countBars() === week_count, `${countBars()} bars, not ${week_count}`);
-    const first_card = find(".progress_card");
-    const countWeekRows = () => first_card.querySelectorAll(".history li").length;
+    const weeks_card = findAll(".progress_card")[1];
+    const countWeekRows = () => weeks_card.querySelectorAll(".history li").length;
     check(countWeekRows() === 10, "it does not start with 10 weeks");
-    while (first_card.querySelector(".link")) {
-      first_card.querySelector(".link").click();
+    while (weeks_card.querySelector(".link")) {
+      weeks_card.querySelector(".link").click();
       await wait(20);
     }
     check(countWeekRows() === week_count, `${countWeekRows()} weeks in the list`);
@@ -551,7 +604,7 @@ const screen_tests = {
       writeInField(find(".settings_card select"), language);
       await waitUntil(() => find(".tab_bar").textContent === tab_names, `not in ${language}`);
       check(isTabInView(4), "it left the settings");
-      const add_text = language === "en" ? "Add exercise" : "Juntar exercício";
+      const add_text = language === "en" ? "+ Add" : "+ Juntar";
       check(findAll(".screen")[1].textContent.includes(add_text), "the plans did not change");
       check(document.documentElement.lang.startsWith(language), "the page did not change");
     }
@@ -634,7 +687,7 @@ async function openSettings() {
   await waitUntil(() => isTabInView(4), "the settings did not open");
 }
 
-// The same as choosing a file in the menu of the iPhone
+// The same as choosing a file in the menu of the phone
 function chooseFile(file_text) {
   const files = new DataTransfer();
   files.items.add(new File([file_text], "copy.json"));
@@ -659,6 +712,7 @@ async function replaceWhile(target, new_functions, runTest) {
   }
 }
 
+const getPlanMenu = () => find(".plan_choice select");
 const getDateField = () => find(".date_row input");
 
 function getOldDate(days_ago) {
@@ -667,9 +721,9 @@ function getOldDate(days_ago) {
   return getDateKey(date);
 }
 
-const getWeeksMenu = () => findAll(".progress_card select")[0];
-const getExerciseMenu = () => findAll(".progress_card select")[1];
-const getMetricMenu = () => findAll(".progress_card select")[2];
+const getExerciseMenu = () => findAll(".progress_card select")[0];
+const getMetricMenu = () => findAll(".progress_card select")[1];
+const getWeeksMenu = () => findAll(".progress_card select")[2];
 const getTiles = () => findAll(".stat_tiles div").map((tile) => tile.textContent);
 
 function makeSet(exercise_id, days_ago, weight, reps) {

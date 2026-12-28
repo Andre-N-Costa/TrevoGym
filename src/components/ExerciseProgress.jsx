@@ -12,7 +12,7 @@ import ProgressChart from "./ProgressChart.jsx";
 import StatTiles from "./StatTiles.jsx";
 import { getDoneExerciseIds, getExerciseWorkouts, getMetrics } from "../Calculations.js";
 import { getExercise } from "../ExerciseSearch.js";
-import { formatNumber, getSetText } from "../TextFormat.js";
+import { formatNumber, getSetsText } from "../TextFormat.js";
 import { getText } from "../TextProperties.js";
 
 export default function ExerciseProgress({ workout_sets }) {
@@ -36,8 +36,8 @@ export default function ExerciseProgress({ workout_sets }) {
 
   return (
     <section className="card progress_card">
-      <h2>{getText("progress.by_exercise")}</h2>
       <select
+        className="title_menu"
         aria-label={getText("progress.exercise")}
         value={exercise_id}
         onChange={(change_event) => setChosenId(change_event.target.value)}
@@ -61,6 +61,7 @@ export default function ExerciseProgress({ workout_sets }) {
       </select>
 
       <StatTiles
+        is_first_big
         stats={[
           {
             name: getText("progress.best"),
@@ -85,7 +86,7 @@ export default function ExerciseProgress({ workout_sets }) {
         title={getText("progress.history")}
         rows={workouts.map(({ date, sets }) => ({
           date,
-          text: sets.map((item) => getSetText(item, is_timed)).join(", "),
+          text: getSetsText(sets, is_timed),
         }))}
       />
     </section>

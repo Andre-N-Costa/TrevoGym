@@ -31,10 +31,10 @@ index.html
        ├─ sets the language of the page (<html lang>)
        └─ createRoot(#root).render(<App />)
             └─ App.jsx  (state: active_tab_index = 0, the first tab)
-                 ├─ <TopBar>        name of the active tab
                  ├─ <SwipeScreens>  5 <section> side by side, one per tab
                  │    └─ <WorkoutScreen>, <PlansScreen>, <ProgressScreen>,
                  │       <FriendsScreen> (only a message, for now), <SettingsScreen>
+                 │         each one inside a <ScreenFrame>: its top bar, and what scrolls
                  └─ <TabBar>        5 buttons, each with its <Icon>
 ```
 
@@ -42,20 +42,27 @@ index.html
 
 ```
 ┌──────────────────────┐
-│        Workout       │  TopBar        fixed
+│ Monday          2/6  │  ScreenFrame   top bar: title, subtitle, action
+│ 28/12/2026           │                moves sideways with its screen
 ├──────────────────────┤
 │                      │
-│  screen of the tab   │  SwipeScreens  moves sideways
+│  the screen scrolls  │  SwipeScreens  moves sideways
 │                      │
 ├──────────────────────┤
 │  o   o   o   o   o   │  TabBar        fixed
 └──────────────────────┘
 ```
 
+The colours are at the top of `src/Styles.css`: `--bar` is the top bar, and `--accent`
+the main colour of everything else (lighter in dark mode).
+
+A row that opens and closes is a `<FoldRow>`, in Plans and in Workout. It is a normal
+`<details>` of HTML: with the same `name`, the browser keeps only one open.
+
 ## Tabs
 
 Everything about a tab is in one item of the `tabs` array, in `src/App.jsx`.
-The three parts above are drawn from it, so they always match.
+The screens and the tab bar are drawn from it, so they always match.
 
 - Remove a tab: delete its item.
 - Reorder: move its item. The app opens on the first one.
@@ -70,9 +77,11 @@ Every screen gets `onTabOpen`, to send you to another tab: `onTabOpen("tab.plans
 <PlansScreen>   keeps chosen_day and is_adding
   is_adding = false                    is_adding = true
   ├─ <DayPicker>                       └─ <ExerciseList>
-  └─ <PlanExerciseCard> per exercise        └─ <OwnExerciseForm>, while creating
-       └─ <NumberStepper> x 2                   or changing an exercise of yours
-          (sets, reps or seconds)
+  └─ <PlanExerciseRow> per exercise         └─ <OwnExerciseForm>, while creating
+       a <FoldRow>: open, it shows              or changing an exercise of yours
+       └─ <NumberStepper> x 2
+          (sets, reps or seconds),
+          "↑", "↓" and "Remove"
 ```
 
 "↑" and "↓" change the order of the exercises of that day; the workout uses the same
@@ -82,15 +91,19 @@ order. "Remove" asks first, and never deletes workouts.
 
 ```
 <WorkoutScreen>            gets today's date from hooks/UseToday.js;
-  │                        keeps chosen_date and chosen_day
-  ├─ <DateField>           the date of the workout: today, or an older one
-  ├─ <DayPicker>           which day of the plan; the same one as in Plans
-  └─ <WorkoutExerciseCard> per exercise of that day; "Last time" and "Add set"
+  │                        keeps chosen_date and plan_day
+  ├─ <DateField>           in the top bar: today, or an older date
+  ├─ <DayPicker>           the week of that date, with the numbers of the days;
+  │                        the same component as in Plans
+  ├─ "Plan: Monday"        which day of the plan
+  └─ <WorkoutExerciseCard> per exercise of that day; "Last time" and "Add set".
+       │                   A <FoldRow>: it starts open in the first one with sets to do
        └─ <SetRow> per set (weight, reps or seconds, "✓")
 ```
 
 A set is saved with the chosen date. Another date also opens the plan of its day of the
-week, but you can choose any day of the plan: a text then says in which date it is saved.
+week, but you can choose any day of the plan in the menu: a text then says in which date
+it is saved. Days after today cannot be chosen.
 What was done on that date and is not in that day of the plan is shown at the end
 (`getOtherExercises`), so every set of an old date can be changed or taken out.
 
@@ -103,15 +116,15 @@ the same set of the last time, or the set before it today, or the reps of the pl
 ## Progress
 
 ```
-<ProgressScreen>            gets workout_sets; without any, shows <EmptyScreen>
-  ├─ <WeekProgress>         this week, and the last 8 weeks or all; keeps shows_all
-  │    ├─ <StatTiles>
-  │    ├─ <ProgressChart type="bar">    one bar for each week
-  │    └─ <HistoryList>     the numbers of each week, only with all the weeks
-  └─ <ExerciseProgress>     keeps chosen_id and chosen_metric
-       ├─ <StatTiles>       record, change since the first workout, workouts
-       ├─ <ProgressChart type="line">   one point for each workout
-       └─ <HistoryList>     the workouts of that exercise
+<ProgressScreen>            gets workout_sets; without any, shows a message
+  ├─ <ExerciseProgress>     keeps chosen_id and chosen_metric
+  │    ├─ <StatTiles>       record, change since the first workout, workouts
+  │    ├─ <ProgressChart type="line">   one point for each workout
+  │    └─ <HistoryList>     the workouts of that exercise
+  └─ <WeekProgress>         this week, and the last 8 weeks or all; keeps shows_all
+       ├─ <StatTiles>
+       ├─ <ProgressChart type="bar">    one bar for each week
+       └─ <HistoryList>     the numbers of each week, only with all the weeks
 ```
 
 Nothing new is saved: every number comes from `workout_sets`, calculated in
@@ -200,7 +213,7 @@ Everything you create is in `src/AppData.js`, kept by
 
 ```
 tap + in the sets
-  PlanExerciseCard: changePlanExercise(0, "Barbell_Squat", { sets: 4 })
+  PlanExerciseRow: changePlanExercise(0, "Barbell_Squat", { sets: 4 })
   AppData: makes the new data
     -> Zustand redraws the components that use it (useAppData)
     -> Zustand saves it in the browser: localStorage, key "trevogym-data"
@@ -271,7 +284,6 @@ the screens move (swipe, or after a tap)
   SwipeScreens: onScroll -> onTabInView(the tab that fills most of the space)
   App: setActiveTabIndex(1) -> React draws App again (only if the tab changed)
     TabBar: the button of that tab gets the class "active" (main colour)
-    TopBar: gets the new title, which fades in
 
 type "sit ups" in the search field
   ExerciseList: onSearchChange -> setSearchText(...), showFirstExercises (back to the top)
@@ -289,7 +301,7 @@ choose "Arms (all)" or "Biceps" in the menu
 tap a day
   DayPicker: onDayTap(2) -> PlansScreen: setChosenDay(2) -> the exercises of that day
 
-tap "Add exercise", then "+" in one
+tap "+ Add", then "+" in one
   PlansScreen: setIsAdding(true) -> <ExerciseList> takes the place of the plan
   ExerciseRow: onTap -> PlansScreen: onExerciseTap(id)
     -> addPlanExercise(day, id, 10)  (30 if it is in seconds; removePlanExercise if it
@@ -297,7 +309,7 @@ tap "Add exercise", then "+" in one
   "Done": onClose -> setIsAdding(false) -> the plan again
 
 tap "↓" in an exercise of the plan
-  PlanExerciseCard: swapPlanExercises(this one, the next one) -> they change places
+  PlanExerciseRow: swapPlanExercises(this one, the next one) -> they change places
 
 tap "Create exercise"
   ExerciseList: setFormExercise({ name: what you typed }) -> <OwnExerciseForm>
@@ -305,7 +317,11 @@ tap "Create exercise"
 
 choose an old date in Workout
   DateField: onDateChange("2026-12-21")  (not called with a future or unfinished date)
-    -> WorkoutScreen: setChosenDate, setChosenDay(0) -> the plan and the sets of that date
+  or DayPicker: onDayTap(0) -> onDateChange(the Monday of that week)
+    -> WorkoutScreen: setChosenDate, setPlanDay(0) -> the plan and the sets of that date
+
+tap an exercise in Workout or in Plans
+  FoldRow: the browser opens it and closes the other one -> showRow keeps it in view
 
 tap "✓" in a set
   SetRow: saveSet -> readNumber("62,5") = 62.5 -> wrong numbers stop here, with a warning
@@ -384,7 +400,7 @@ The tests are not part of the published app.
 | `src/Calculations.js` | Exercises of a day of the plan, sets of a date and of the last time, suggested set, weeks, `progress_metrics`; only reads the data |
 | `src/hooks/UseBackButton.js` | The back button of Android closes what is open |
 | `src/hooks/UseToday.js` | Today's date; checks it again when you come back to the app |
-| `src/screens/WorkoutScreen.jsx` | "Workout": keeps `chosen_date` and `chosen_day` |
+| `src/screens/WorkoutScreen.jsx` | "Workout": keeps `chosen_date` and `plan_day` |
 | `src/components/DateField.jsx` | A date up to today, with the calendar of the phone |
 | `src/components/WorkoutExerciseCard.jsx` | One exercise of the workout, with its sets |
 | `src/components/SetRow.jsx` | One set: weight, reps (or seconds) and "✓"; warns about wrong numbers |
@@ -397,15 +413,15 @@ The tests are not part of the published app.
 | `src/screens/FriendsScreen.jsx` | "Friends": only a message, until step 8 |
 | `src/screens/SettingsScreen.jsx` | "Settings": language and backup |
 | `src/screens/PlansScreen.jsx` | "Plans": keeps `chosen_day` and `is_adding` |
-| `src/components/DayPicker.jsx` | The 7 days; a dot in the ones with exercises |
-| `src/components/PlanExerciseCard.jsx` | One exercise of a day: sets, reps (or seconds), order and "Remove" |
+| `src/components/DayPicker.jsx` | The 7 days, with or without dates; a dot in the ones with exercises |
+| `src/components/PlanExerciseRow.jsx` | One exercise of a day: sets, reps (or seconds), order and "Remove" |
 | `src/components/NumberStepper.jsx` | A number with - and +, from 1 to `highest` |
 | `src/components/OwnExerciseForm.jsx` | Creates, changes and deletes an exercise of yours |
-| `src/components/TopBar.jsx` | Bar at the top, with the name of the active tab |
+| `src/components/ScreenFrame.jsx` | What every screen has: the top bar (title, subtitle, action) and the part that scrolls |
+| `src/components/FoldRow.jsx` | A row that opens with a tap and closes the one that was open |
 | `src/components/SwipeScreens.jsx` | Sideways scroll; calls `onTabInView` |
 | `src/components/TabBar.jsx` | Bar at the bottom; calls `onTabTap` |
 | `src/components/Icon.jsx` | The line drawings: `<Icon name="chart" />` |
-| `src/components/EmptyScreen.jsx` | Card with a message, for a screen with nothing to show |
 
 ## Code rules
 

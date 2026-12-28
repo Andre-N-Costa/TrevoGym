@@ -6,17 +6,26 @@
 //   unit_key   the text for a value: "progress.kg" -> "60 kg"
 //   date_key   the text for a date, when it is not only the date: "Week of {0}"
 
-import { Bar, CartesianGrid, ComposedChart, Line, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, Bar, CartesianGrid, ComposedChart, Tooltip, XAxis, YAxis } from "recharts";
 import { formatNumber, getDateKey, getFullDateText, readDateKey } from "../TextFormat.js";
 import { getText } from "../TextProperties.js";
 
-const point_style = { fill: "var(--chart)", stroke: "var(--card)", strokeWidth: 2 };
+const point_style = {
+  fill: "var(--accent)",
+  fillOpacity: 1,
+  stroke: "var(--card)",
+  strokeWidth: 2,
+};
 
 export default function ProgressChart({ type, points, unit_key, date_key }) {
   // As a time, two workouts a month apart are further away than two in a week
-  const chart_points = points.map((point) => ({
+  const chart_points = points.map((point, index) => ({
     ...point,
     time: readDateKey(point.date).getTime(),
+    // The colour of its bar: the last one stands out
+    ...(type === "bar" && {
+      fill: index === points.length - 1 ? "var(--accent)" : "var(--accent-soft)",
+    }),
   }));
   const first_time = chart_points[0].time;
   const last_time = chart_points.at(-1).time;
@@ -58,16 +67,18 @@ export default function ProgressChart({ type, points, unit_key, date_key }) {
       {type === "bar" ? (
         <Bar
           dataKey="value"
-          fill="var(--chart)"
-          maxBarSize={20}
+          maxBarSize={28}
           radius={[4, 4, 0, 0]}
           isAnimationActive={false}
         />
       ) : (
-        <Line
+        <Area
           dataKey="value"
-          stroke="var(--chart)"
-          strokeWidth={2}
+          type="linear"
+          stroke="var(--accent)"
+          strokeWidth={3}
+          fill="var(--accent)"
+          fillOpacity={0.14}
           dot={points.length <= 20 && { ...point_style, r: 4 }}
           activeDot={{ ...point_style, r: 6 }}
           isAnimationActive={false}

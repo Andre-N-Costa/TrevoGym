@@ -4,6 +4,7 @@
 // Another language (key) starts every screen again, so all the texts change.
 // Every screen gets onTabOpen("tab.plans"), to send you to another tab.
 // The sliding and the stop on one whole screen are done by Styles.css (.screens).
+// Each one draws its own top bar (ScreenFrame.jsx).
 
 export default function SwipeScreens({
   tabs,

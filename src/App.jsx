@@ -1,9 +1,8 @@
-// App.jsx: the whole app. It keeps which tab is active and shows the
-// top bar, the screens and the tab bar. Only the screens move.
+// App.jsx: the whole app. It keeps which tab is active and shows the screens
+// and the tab bar. Only the screens move, each one with its own top bar.
 //
 //   tap a tab       -> screens slide there
 //   screens move    -> active tab changes -> its button lights up
-//                                         and the title at the top changes
 //   (after a tap or with a swipe, it is the same)
 //
 // To add, remove or reorder a tab, change only the "tabs" array below.
@@ -12,15 +11,14 @@ import { useRef, useState } from "react";
 import { useAppData } from "./AppData.js";
 import SwipeScreens from "./components/SwipeScreens.jsx";
 import TabBar from "./components/TabBar.jsx";
-import TopBar from "./components/TopBar.jsx";
 import FriendsScreen from "./screens/FriendsScreen.jsx";
 import PlansScreen from "./screens/PlansScreen.jsx";
 import ProgressScreen from "./screens/ProgressScreen.jsx";
 import SettingsScreen from "./screens/SettingsScreen.jsx";
 import WorkoutScreen from "./screens/WorkoutScreen.jsx";
 
-// All the tabs, from left to right. The top bar, the screens and the
-// tab bar are all drawn from this array, so they always match.
+// All the tabs, from left to right. The screens and the tab bar are both drawn
+// from this array, so they always match.
 //
 //   title_key   key of the tab's name in src/texts/Text_pt.properties (and _en)
 //   icon_name   its drawing, from src/components/Icon.jsx
@@ -72,7 +70,6 @@ export default function App() {
 
   return (
     <>
-      <TopBar title_key={tabs[active_tab_index].title_key} />
       <SwipeScreens
         tabs={tabs}
         language={language}

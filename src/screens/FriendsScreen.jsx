@@ -1,7 +1,12 @@
 // FriendsScreen.jsx: the "Friends" screen. Only a message, until its step is built.
 
-import EmptyScreen from "../components/EmptyScreen.jsx";
+import ScreenFrame from "../components/ScreenFrame.jsx";
+import { getText } from "../TextProperties.js";
 
 export default function FriendsScreen() {
-  return <EmptyScreen message_key="friends.empty" />;
+  return (
+    <ScreenFrame title={getText("tab.friends")}>
+      <p className="card muted">{getText("friends.empty")}</p>
+    </ScreenFrame>
+  );
 }

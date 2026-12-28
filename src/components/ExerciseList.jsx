@@ -19,6 +19,7 @@ import { useRef, useState } from "react";
 import BodyPartSelect from "./BodyPartSelect.jsx";
 import ExerciseRow from "./ExerciseRow.jsx";
 import OwnExerciseForm from "./OwnExerciseForm.jsx";
+import ScreenFrame from "./ScreenFrame.jsx";
 import { useAppData } from "../AppData.js";
 import { findExercises } from "../ExerciseSearch.js";
 import useBackButton from "../hooks/UseBackButton.js";
@@ -55,10 +56,10 @@ export default function ExerciseList({ title, chosen_ids, onExerciseTap, onClose
   }
 
   // A new search starts again from the first 50, at the top of the list.
-  // The part that scrolls is the .screen around this list (SwipeScreens.jsx).
+  // The part that scrolls is the .screen_body around this list (ScreenFrame.jsx).
   function showFirstExercises() {
     setShownCount(page_size);
-    search_ref.current.closest(".screen").scrollTop = 0;
+    search_ref.current.closest(".screen_body").scrollTop = 0;
   }
 
   // A new exercise is chosen right away; one that only changed stays as it was
@@ -78,14 +79,18 @@ export default function ExerciseList({ title, chosen_ids, onExerciseTap, onClose
   }
 
   return (
-    <>
+    <ScreenFrame
+      title={title}
+      subtitle={
+        <span role="status">{getText("exercises.found", found_exercises.length)}</span>
+      }
+      action={
+        <button className="pill" type="button" onClick={onClose}>
+          {getText("common.done")}
+        </button>
+      }
+    >
       <div className="exercise_search" ref={search_ref}>
-        <div className="list_title">
-          <h2>{title}</h2>
-          <button className="link" type="button" onClick={onClose}>
-            {getText("common.done")}
-          </button>
-        </div>
         <input
           type="search"
           placeholder={getText("exercises.search")}
@@ -96,9 +101,6 @@ export default function ExerciseList({ title, chosen_ids, onExerciseTap, onClose
           onChange={onSearchChange}
         />
         <BodyPartSelect chosen_area={chosen_area} onAreaChange={onAreaChange} />
-        <p className="muted" role="status">
-          {getText("exercises.found", found_exercises.length)}
-        </p>
         {hidden_count > 0 && (
           <button
             className="link hidden_exercises"
@@ -141,6 +143,6 @@ export default function ExerciseList({ title, chosen_ids, onExerciseTap, onClose
       >
         {getText("own_exercise.create")}
       </button>
-    </>
+    </ScreenFrame>
   );
 }

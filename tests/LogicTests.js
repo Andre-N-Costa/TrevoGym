@@ -766,8 +766,12 @@ test("seconds: the right exercises, texts, metrics and volume", () => {
   for (const id of ["Barbell_Squat", "Pullups"]) assert.ok(!getExercise(id).isTimed, id);
   assert.ok(all_exercises.every((exercise) => !("category" in exercise)));
 
-  assert.equal(app.getSetText({ weight: 5, reps: 30 }, true), "5 kg × 30 s");
-  assert.equal(app.getSetText({ weight: 5, reps: 30 }, false), "5 kg × 30");
+  const heavy_sets = [{ weight: 5, reps: 30 }, { weight: 5, reps: 25 }, { weight: 2.5, reps: 40 }];
+  assert.equal(app.getSetsText(heavy_sets, true), "5 kg × 30, 25 s · 2,5 kg × 40 s");
+  assert.equal(app.getSetsText(heavy_sets, false), "5 kg × 30, 25 · 2,5 kg × 40");
+  const light_sets = [{ weight: 0, reps: 40 }, { weight: 0, reps: 35 }];
+  assert.equal(app.getSetsText(light_sets, true), "40, 35 s");
+  assert.equal(app.getSetsText(light_sets, false), "40, 35 rep");
 
   const getMetricNames = (...choices) => app.getMetrics(...choices).map((item) => item.name);
   assert.deepEqual(getMetricNames(true, false), ["longest_time", "total_time"]);
@@ -784,4 +788,17 @@ test("seconds: the right exercises, texts, metrics and volume", () => {
   // 10 kg during 95 seconds is not 950 kg lifted
   const [week] = app.getWeeks([...hang_sets, makeSet("2026-12-28", 1, 60, 10)], "2026-12-28", 1);
   assert.deepEqual([week.sets, week.volume], [4, 600]);
+});
+
+test("weeks: 4000 dates, each one in its own week, from Monday to Sunday", () => {
+  const date = new Date(2020, 0, 1, 12);
+  for (let count = 0; count < 4000; count++) {
+    const date_key = app.getDateKey(date);
+    const week_dates = app.getWeekDates(date_key);
+    assert.equal(new Set(week_dates).size, 7);
+    assert.equal(week_dates[app.getWeekDay(date)], date_key);
+    assert.deepEqual(week_dates, week_dates.toSorted());
+    assert.equal(app.getWeekDay(app.readDateKey(week_dates[0])), 0);
+    date.setDate(date.getDate() + 1);
+  }
 });

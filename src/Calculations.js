@@ -2,7 +2,7 @@
 // It never changes, saves or draws anything.
 
 import { getExercise } from "./ExerciseSearch.js";
-import { getDateKey, getWeekDay, readDateKey } from "./TextFormat.js";
+import { getDateKey, getWeekDay, readDateKey, week_days } from "./TextFormat.js";
 
 // The exercises of one day of the plan, without the ones that a newer list of
 // exercises no longer has
@@ -21,6 +21,12 @@ export function getOtherExercises(workout_sets, date, day_exercises) {
   return [...new Set(done_ids)]
     .filter((id) => !day_ids.includes(id) && getExercise(id))
     .map((id) => ({ exerciseId: id, sets: 0, reps: 10 }));
+}
+
+// The 7 dates of the week of a date, from Monday to Sunday
+export function getWeekDates(date_key) {
+  const date = readDateKey(date_key);
+  return week_days.map((day) => getDateKey(getDaysAfter(date, day - getWeekDay(date))));
 }
 
 // The sets of one exercise in one day, in order
@@ -153,8 +159,7 @@ export function getExerciseWorkouts(workout_sets, exercise_id) {
 //   [{ monday: "2026-12-28", workouts: 1, sets: 12, volume: 5400 }]
 // The volume is weight × reps, so the exercises counted in seconds are left out.
 export function getWeeks(workout_sets, today, week_count) {
-  const this_monday = readDateKey(today);
-  this_monday.setDate(this_monday.getDate() - getWeekDay(this_monday));
+  const this_monday = readDateKey(getWeekDates(today)[0]);
 
   return Array.from({ length: week_count }, (_, index) => {
     const days_away = (index + 1 - week_count) * 7;

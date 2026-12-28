@@ -4,16 +4,17 @@
 //   [ Backup ]     your data in a file: to keep, or to move to another device
 
 import { useRef, useState } from "react";
+import ScreenFrame from "../components/ScreenFrame.jsx";
 import { changeLanguage, loadBackup, useAppData } from "../AppData.js";
 import { exportBackup, readBackupText } from "../Backup.js";
 import { getText, languages } from "../TextProperties.js";
 
 export default function SettingsScreen() {
   return (
-    <>
+    <ScreenFrame title={getText("tab.settings")}>
       <LanguageCard />
       <BackupCard />
-    </>
+    </ScreenFrame>
   );
 }
 

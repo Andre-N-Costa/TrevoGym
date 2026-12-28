@@ -4,6 +4,7 @@
 //   onSave     called with the id of the saved exercise
 //   onClose    called when it closes without saving, or after deleting
 
+import ScreenFrame from "./ScreenFrame.jsx";
 import { deleteOwnExercise, saveOwnExercise } from "../AppData.js";
 import { body_parts, equipment_types } from "../ExerciseSearch.js";
 import useBackButton from "../hooks/UseBackButton.js";
@@ -38,43 +39,44 @@ export default function OwnExerciseForm({ exercise, onSave, onClose }) {
   }
 
   return (
-    <form className="card own_exercise" action={saveForm}>
-      <h2>{getText(exercise.id ? "own_exercise.edit" : "own_exercise.create")}</h2>
-      <label>
-        {getText("own_exercise.name")}
-        <input name="name" defaultValue={exercise.name} maxLength={60} required />
-      </label>
-      <KeySelect
-        name="muscle"
-        label={getText("own_exercise.muscle")}
-        text_key_start="muscle."
-        options={all_muscles}
-        default_option={exercise.primaryMuscles?.[0]}
-      />
-      <KeySelect
-        name="equipment"
-        label={getText("own_exercise.equipment")}
-        text_key_start="equipment."
-        options={equipment_types}
-        default_option={exercise.equipment}
-      />
-      <KeySelect
-        name="counts"
-        label={getText("own_exercise.counts")}
-        text_key_start="common."
-        options={["reps", "seconds"]}
-        default_option={exercise.isTimed ? "seconds" : "reps"}
-      />
-      <button className="primary">{getText("common.save")}</button>
-      <button className="secondary" type="button" onClick={onClose}>
-        {getText("common.cancel")}
-      </button>
-      {exercise.id && (
-        <button className="danger" type="button" onClick={onDelete}>
-          {getText("own_exercise.delete")}
+    <ScreenFrame title={getText(exercise.id ? "own_exercise.edit" : "own_exercise.create")}>
+      <form className="card own_exercise" action={saveForm}>
+        <label>
+          {getText("own_exercise.name")}
+          <input name="name" defaultValue={exercise.name} maxLength={60} required />
+        </label>
+        <KeySelect
+          name="muscle"
+          label={getText("own_exercise.muscle")}
+          text_key_start="muscle."
+          options={all_muscles}
+          default_option={exercise.primaryMuscles?.[0]}
+        />
+        <KeySelect
+          name="equipment"
+          label={getText("own_exercise.equipment")}
+          text_key_start="equipment."
+          options={equipment_types}
+          default_option={exercise.equipment}
+        />
+        <KeySelect
+          name="counts"
+          label={getText("own_exercise.counts")}
+          text_key_start="common."
+          options={["reps", "seconds"]}
+          default_option={exercise.isTimed ? "seconds" : "reps"}
+        />
+        <button className="primary">{getText("common.save")}</button>
+        <button className="secondary" type="button" onClick={onClose}>
+          {getText("common.cancel")}
         </button>
-      )}
-    </form>
+        {exercise.id && (
+          <button className="danger" type="button" onClick={onDelete}>
+            {getText("own_exercise.delete")}
+          </button>
+        )}
+      </form>
+    </ScreenFrame>
   );
 }
 

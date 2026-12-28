@@ -1,21 +1,22 @@
-// WorkoutExerciseCard.jsx: one exercise of the workout of a date.
+// WorkoutExerciseCard.jsx: one exercise of the workout of a date. A tap opens it
+// and closes the one that was open.
 //
-//   Barbell Squat
-//   Last time (21/12): 60 kg × 10, 60 kg × 8
-//      kg      reps
-//   1  [60]    [10]   ( ✓ )     one SetRow for each set of the plan
-//   2  [60]    [10]   ( ✓ )
-//   Add set                     when you do more than planned
+//   Barbell Squat                          1/2  v
+//   Last time (21/12): 60 kg × 10, 8
+//   1  [60 kg]    [10 rep]   ( ✓ )     one SetRow for each set of the plan
+//   2  [60 kg]    [10 rep]   (   )
+//   + Add set                          when you do more than planned
 
 import { useState } from "react";
+import FoldRow from "./FoldRow.jsx";
 import SetRow from "./SetRow.jsx";
 import { useAppData } from "../AppData.js";
 import { getLastSets, getSetsOfDay, getSuggestedSet } from "../Calculations.js";
 import { getExercise } from "../ExerciseSearch.js";
-import { getCountName, getDateText, getSetText } from "../TextFormat.js";
+import { getDateText, getSetsText } from "../TextFormat.js";
 import { getText } from "../TextProperties.js";
 
-export default function WorkoutExerciseCard({ plan_exercise, date }) {
+export default function WorkoutExerciseCard({ plan_exercise, date, starts_open }) {
   const { exerciseId, sets, reps } = plan_exercise;
   const { name, isTimed } = getExercise(exerciseId);
   const workout_sets = useAppData((data) => data.workout_sets);
@@ -23,29 +24,28 @@ export default function WorkoutExerciseCard({ plan_exercise, date }) {
 
   const done_sets = getSetsOfDay(workout_sets, date, exerciseId);
   const last_sets = getLastSets(workout_sets, date, exerciseId);
+  const last_time_text =
+    last_sets.length === 0
+      ? getText("workout.first_time")
+      : getText(
+          "workout.last_time",
+          getDateText(last_sets[0].date),
+          getSetsText(last_sets, isTimed),
+        );
 
   // An extra set that is already saved is always shown
   const row_count = Math.max(sets + extra_count, done_sets.at(-1)?.set ?? 0);
   const set_numbers = Array.from({ length: row_count }, (_, index) => index + 1);
 
   return (
-    <div className="card workout_exercise">
-      <strong>{name}</strong>
-      <span className="muted">
-        {last_sets.length === 0
-          ? getText("workout.first_time")
-          : getText(
-              "workout.last_time",
-              getDateText(last_sets[0].date),
-              last_sets.map((item) => getSetText(item, isTimed)).join(", "),
-            )}
-      </span>
-
-      <div className="set_row muted">
-        <span />
-        <span>{getText("workout.weight")}</span>
-        <span>{getCountName(isTimed)}</span>
-      </div>
+    <FoldRow
+      className="card workout_exercise"
+      group="workout"
+      title={name}
+      subtitle={last_time_text}
+      side_text={getText("workout.count", done_sets.length, row_count)}
+      starts_open={starts_open}
+    >
       {set_numbers.map((set_number) => (
         <SetRow
           key={set_number}
@@ -57,7 +57,6 @@ export default function WorkoutExerciseCard({ plan_exercise, date }) {
           suggested_set={getSuggestedSet(set_number, done_sets, last_sets, reps)}
         />
       ))}
-
       <button
         className="link"
         type="button"
@@ -65,6 +64,6 @@ export default function WorkoutExerciseCard({ plan_exercise, date }) {
       >
         {getText("workout.add_set")}
       </button>
-    </div>
+    </FoldRow>
   );
 }

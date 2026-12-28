@@ -18,6 +18,8 @@ const icon_drawings = {
   ),
   // Three bars that grow, and the line below them
   chart: <path d="M4 20 H20 M7 16 V13 M12 16 V9 M17 16 V5" />,
+  // An arrow to the right; it turns down when a FoldRow is open
+  chevron: <path d="M9 6 L15 12 L9 18" />,
   // Two lines, each with a round button to slide
   sliders: (
     <>

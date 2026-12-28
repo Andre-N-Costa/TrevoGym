@@ -64,8 +64,17 @@ export function readNumber(text) {
   return text.trim() === "" ? NaN : Number(text.replace(",", "."));
 }
 
-// { weight: 62.5, reps: 10 } -> "62,5 kg × 10", or "62,5 kg × 10 s" if it is timed
-export function getSetText({ weight, reps }, is_timed) {
-  const text_key = is_timed ? "workout.timed_set" : "workout.set";
-  return getText(text_key, formatNumber(weight), reps);
+// The sets of one exercise in one day, together when they have the same weight:
+//   60 kg with 10 reps, 60 kg with 8 and 55 kg with 8 -> "60 kg × 10, 8 · 55 kg × 8"
+// Without weight, only the reps: "10, 8 rep"; or the seconds, if it is timed: "40, 35 s"
+export function getSetsText(sets, is_timed) {
+  const sets_by_weight = Map.groupBy(sets, (item) => item.weight);
+  return [...sets_by_weight]
+    .map(([weight, same_sets]) => {
+      const reps_text = same_sets.map((item) => item.reps).join(", ");
+      const count_text = is_timed ? getText("workout.seconds", reps_text) : reps_text;
+      if (weight > 0) return getText("workout.set", formatNumber(weight), count_text);
+      return is_timed ? count_text : getText("workout.reps", reps_text);
+    })
+    .join(" · ");
 }

@@ -1,5 +1,7 @@
 // SetRow.jsx: one set: its number, the weight, the reps (or seconds) and the "✓".
 //
+//   1   62,5 kg   10 rep   ( ✓ )
+//
 //   not done:  the fields show a suggestion; "✓" saves the set
 //   done:      the fields show what is saved; changing them saves again,
 //              and "✓" takes the set out
@@ -66,10 +68,11 @@ export default function SetRow({
   }
 
   return (
-    <div className="set_row">
+    <div className={done_set ? "set_row done" : "set_row"}>
       <span className="muted">{set_number}</span>
       <SetField
         label={getText("workout.weight")}
+        unit={getText("workout.weight")}
         keyboard="decimal"
         text={weight_text}
         is_wrong={is_weight_wrong}
@@ -78,6 +81,7 @@ export default function SetRow({
       />
       <SetField
         label={getCountName(is_timed)}
+        unit={getText(is_timed ? "workout.seconds_unit" : "workout.reps_unit")}
         keyboard="numeric"
         text={reps_text}
         is_wrong={is_reps_wrong}
@@ -91,7 +95,7 @@ export default function SetRow({
         aria-pressed={Boolean(done_set)}
         onClick={onDoneTap}
       >
-        ✓
+        {done_set && "✓"}
       </button>
       {(is_weight_wrong || is_reps_wrong) && (
         <p role="alert">{getText("workout.wrong_set", getCountName(is_timed))}</p>
@@ -100,19 +104,25 @@ export default function SetRow({
   );
 }
 
+// A number with its unit next to it. A tap anywhere in it opens the keyboard.
 // keyboard: which one the phone opens ("decimal" has the comma)
-function SetField({ label, keyboard, text, is_wrong, onChange, onLeave }) {
+function SetField({ label, unit, keyboard, text, is_wrong, onChange, onLeave }) {
   return (
-    <input
-      aria-label={label}
-      aria-invalid={is_wrong}
-      inputMode={keyboard}
-      autoComplete="off"
-      maxLength={6}
-      value={text}
-      onFocus={(focus_event) => focus_event.target.select()} // typing replaces it all
-      onChange={(change_event) => onChange(change_event.target.value)}
-      onBlur={onLeave}
-    />
+    <label className="set_field">
+      <input
+        aria-label={label}
+        aria-invalid={is_wrong}
+        inputMode={keyboard}
+        autoComplete="off"
+        maxLength={6}
+        // As wide as the number, so the unit stays next to it (1ch = one digit)
+        style={{ width: `${Math.max(text.length, 1) + 0.2}ch` }}
+        value={text}
+        onFocus={(focus_event) => focus_event.target.select()} // typing replaces it all
+        onChange={(change_event) => onChange(change_event.target.value)}
+        onBlur={onLeave}
+      />
+      <span className="muted">{unit}</span>
+    </label>
   );
 }
