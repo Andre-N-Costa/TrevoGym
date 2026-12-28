@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <!-- viewport-fit=cover lets the app use the whole iPhone screen (behind the clock too) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>TrevoGym</title>
+
+  <!-- Opened from the iPhone home screen: full screen, without the Safari bars -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="TrevoGym">
+  <!-- The app also draws behind the clock and the battery -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <!-- Colour of the browser bar: the same as --accent in Styles.css -->
+  <meta name="theme-color" content="#1b7f3a">
+</head>
+<body>
+  <!-- React draws the whole app inside this div (see src/Main.jsx) -->
+  <div id="root"></div>
+  <script type="module" src="/src/Main.jsx"></script>
+</body>
+</html>

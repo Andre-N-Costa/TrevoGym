@@ -1,0 +1,240 @@
+/* Styles.css: the look of the app. */
+
+/* Colours in one place */
+:root {
+  --bg: #f2f2f7;
+  --card: #ffffff;
+  --text: #111111;
+  --muted: #6c6c70;
+  --line: #d1d1d6;
+  --red: #d70015;
+  --accent: #1b7f3a;        /* background of the top bar */
+  --accent-text: #1b7f3a;   /* text and icons in the main colour */
+  --text-on-color: #ffffff; /* text on top of --accent */
+  color-scheme: light dark;
+}
+
+/* The iPhone is in dark mode */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --card: #1c1c1e;
+    --text: #f2f2f7;
+    --muted: #a1a1a6;
+    --line: #38383a;
+    --red: #ff6961;
+    --accent-text: #30d158; /* lighter, to be readable on black */
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  overflow: hidden; /* the page never scrolls, only the screens do */
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; /* the iPhone's own font */
+}
+button, input, select { font-family: inherit; }
+button { touch-action: manipulation; } /* fast taps on + do not zoom the page */
+
+/* React draws inside #root: top bar, screens and tab bar, one below the other.
+   100dvh = the real visible height of the iPhone screen. */
+#root {
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  /* env(safe-area-inset-top) = space taken by the clock and the Dynamic Island */
+  padding-top: env(safe-area-inset-top);
+  background: var(--accent);
+}
+
+/* Opened from the home screen, iOS counts 100dvh without the clock area,
+   which leaves an empty strip at the bottom. 100lvh = the whole screen. */
+@media (display-mode: standalone) {
+  #root { height: 100lvh; }
+}
+
+/* ---------- Top bar (TopBar.jsx) ---------- */
+.top_bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60px;
+  padding: 0 16px 6px;
+  color: var(--text-on-color);
+}
+.top_bar h1 { margin: 0; font-size: 26px; animation: title_in 0.3s; }
+@keyframes title_in { from { opacity: 0; } }
+
+/* ---------- Screens (SwipeScreens.jsx) ---------- */
+/* Side by side; scroll-snap stops each swipe on one whole screen */
+.screens {
+  flex: 1; /* all the height that the two bars leave free */
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  background: var(--bg);
+  border-radius: 22px 22px 0 0; /* round corners against the top bar */
+}
+
+.screen {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always; /* one swipe = one screen, never skip one */
+  overflow-y: auto;         /* each screen scrolls up/down on its own */
+  padding: 16px;
+}
+
+/* ---------- Cards ---------- */
+.card { margin: 0 0 12px; padding: 16px; border-radius: 16px; background: var(--card); }
+.muted { color: var(--muted); }
+
+/* ---------- Lists ---------- */
+.list { padding: 0 16px; list-style: none; }
+.row { display: flex; align-items: center; gap: 12px; padding: 12px 0; font-size: 14px; }
+.row_main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.row + .row { border-top: 1px solid var(--line); }
+.row strong { font-size: 17px; overflow-wrap: anywhere; }
+
+/* ---------- Fields and buttons ---------- */
+input, select {
+  display: block;
+  width: 100%;
+  height: 46px;
+  margin: 0 0 8px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 17px; /* 16px or more stops the iPhone from zooming in */
+}
+button.primary, button.secondary, button.danger {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: var(--accent-text);
+  font-size: 17px;
+  font-weight: 600;
+}
+button.primary { background: var(--accent); color: var(--text-on-color); }
+button.danger { color: var(--red); }
+
+/* A button that looks like a text */
+button.link {
+  padding: 10px 0; /* a bigger area to tap */
+  border: none;
+  background: none;
+  color: var(--accent-text);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+
+/* Round "+" that becomes a "✓" */
+button.round {
+  flex: 0 0 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: none;
+  color: var(--accent-text);
+  font-size: 22px;
+}
+button.round.active { background: var(--accent); color: var(--text-on-color); }
+
+/* ---------- "Plans" screen (PlansScreen.jsx) ---------- */
+.day_picker { display: flex; gap: 4px; }
+.day_picker button {
+  flex: 1 1 0; /* every day with the same width */
+  min-width: 0;
+  height: 52px;
+  padding: 4px 0 0;
+  border: none;
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 14px;
+}
+.day_picker button.active { background: var(--accent); color: var(--text-on-color); font-weight: 600; }
+.day_picker span { display: block; height: 16px; line-height: 16px; } /* the dot */
+
+.plan_exercise { display: flex; flex-direction: column; gap: 4px; }
+.plan_exercise > strong { font-size: 17px; overflow-wrap: anywhere; }
+.plan_exercise button.danger { padding: 10px 0 0; font-size: 15px; }
+.steppers { display: flex; gap: 12px; margin-top: 8px; }
+
+/* The name above, and below it: - number + (NumberStepper.jsx) */
+.stepper { flex: 1; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; }
+.stepper span { grid-column: 1 / -1; margin-bottom: 4px; font-size: 14px; }
+.stepper strong { font-size: 20px; }
+.stepper button {
+  height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--accent-text);
+  font-size: 22px;
+}
+.stepper button:disabled { opacity: 0.3; }
+
+/* ---------- Your own exercises (OwnExerciseForm.jsx) ---------- */
+.own_exercise h2 { margin: 0 0 12px; font-size: 20px; }
+.own_exercise label { display: block; color: var(--muted); font-size: 14px; }
+.own_exercise input, .own_exercise select { margin: 4px 0 12px; background: var(--bg); }
+
+/* ---------- Exercise list (ExerciseList.jsx) ---------- */
+/* Stays at the top while the list scrolls below it. The -16px cancel the
+   padding of .screen, so no exercise is seen around it. */
+.exercise_search {
+  position: sticky;
+  top: -16px;
+  margin: -16px -16px 0;
+  padding: 16px 16px 8px;
+  background: var(--bg);
+}
+.exercise_search p { margin: 0; font-size: 14px; }
+.list_title { display: flex; align-items: center; justify-content: space-between; }
+.list_title h2 { margin: 0; font-size: 20px; }
+.main_muscles { color: var(--accent-text); font-weight: 600; }
+
+/* ---------- Tab bar (TabBar.jsx) ---------- */
+.tab_bar {
+  display: flex;
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  /* space taken by the line at the bottom of the iPhone */
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tab_bar button {
+  flex: 1 1 0; /* every button with the same width */
+  min-width: 0;
+  padding: 8px 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+}
+.tab_bar button.active { color: var(--accent-text); font-weight: 600; }
+.tab_bar .icon { display: block; margin: 0 auto 2px; }
+
+/* ---------- Icons (Icon.jsx) ---------- */
+/* currentColor = the colour of the text next to the icon */
+.icon {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
