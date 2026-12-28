@@ -1,7 +1,7 @@
 # TrevoGym
 
 A gym notebook for the iPhone and Android: weekly plans, sets, reps and weights, progress
-and friends. Built with React, one step at a time.
+and friends. Built with React.
 
 How the code works and what comes next: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
