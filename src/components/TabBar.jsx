@@ -12,7 +12,7 @@ export default function TabBar({ tabs, active_tab_index, onTabTap }) {
           key={tab.title_key}
           className={tab_index === active_tab_index ? "active" : ""}
           type="button"
-          onClick={() => onTabTap(tab_index)}
+          onClick={() => onTabTap(tab.title_key)}
         >
           <Icon name={tab.icon_name} />
           {getText(tab.title_key)}

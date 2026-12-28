@@ -11,10 +11,11 @@
   --accent: #1b7f3a;        /* background of the top bar */
   --accent-text: #1b7f3a;   /* text and icons in the main colour */
   --text-on-color: #ffffff; /* text on top of --accent */
+  --chart: #1b7f3a;         /* lines and bars of the charts */
   color-scheme: light dark;
 }
 
-/* The iPhone is in dark mode */
+/* The phone is in dark mode */
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #000000;
@@ -24,6 +25,7 @@
     --line: #38383a;
     --red: #ff6961;
     --accent-text: #30d158; /* lighter, to be readable on black */
+    --chart: #28b04a;
   }
 }
 
@@ -34,13 +36,13 @@ body {
   overflow: hidden; /* the page never scrolls, only the screens do */
   background: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; /* the iPhone's own font */
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; /* the phone's own font */
 }
 button, input, select { font-family: inherit; }
 button { touch-action: manipulation; } /* fast taps on + do not zoom the page */
 
 /* React draws inside #root: top bar, screens and tab bar, one below the other.
-   100dvh = the real visible height of the iPhone screen. */
+   100dvh = the real visible height of the screen. */
 #root {
   height: 100dvh;
   overflow: hidden;
@@ -52,9 +54,12 @@ button { touch-action: manipulation; } /* fast taps on + do not zoom the page */
 }
 
 /* Opened from the home screen, iOS counts 100dvh without the clock area,
-   which leaves an empty strip at the bottom. 100lvh = the whole screen. */
-@media (display-mode: standalone) {
-  #root { height: 100lvh; }
+   which leaves an empty strip at the bottom. 100lvh = the whole screen.
+   Only the iPhone knows -webkit-touch-callout, so Android keeps 100dvh. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    #root { height: 100lvh; }
+  }
 }
 
 /* ---------- Top bar (TopBar.jsx) ---------- */
@@ -93,6 +98,9 @@ button { touch-action: manipulation; } /* fast taps on + do not zoom the page */
 
 /* ---------- Cards ---------- */
 .card { margin: 0 0 12px; padding: 16px; border-radius: 16px; background: var(--card); }
+.card h2 { margin: 0 0 12px; font-size: 20px; }
+.card strong { font-size: 17px; overflow-wrap: anywhere; }
+.card input, .card select { background: var(--bg); }
 .muted { color: var(--muted); }
 
 /* ---------- Lists ---------- */
@@ -100,7 +108,6 @@ button { touch-action: manipulation; } /* fast taps on + do not zoom the page */
 .row { display: flex; align-items: center; gap: 12px; padding: 12px 0; font-size: 14px; }
 .row_main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .row + .row { border-top: 1px solid var(--line); }
-.row strong { font-size: 17px; overflow-wrap: anywhere; }
 
 /* ---------- Fields and buttons ---------- */
 input, select {
@@ -115,6 +122,7 @@ input, select {
   color: var(--text);
   font-size: 17px; /* 16px or more stops the iPhone from zooming in */
 }
+input[hidden] { display: none; }
 button.primary, button.secondary, button.danger {
   display: block;
   width: 100%;
@@ -151,6 +159,7 @@ button.round {
   font-size: 22px;
 }
 button.round.active { background: var(--accent); color: var(--text-on-color); }
+.set_row button.round:not(.active) { color: var(--muted); }
 
 /* ---------- "Plans" screen (PlansScreen.jsx) ---------- */
 .day_picker { display: flex; gap: 4px; }
@@ -169,7 +178,9 @@ button.round.active { background: var(--accent); color: var(--text-on-color); }
 .day_picker span { display: block; height: 16px; line-height: 16px; } /* the dot */
 
 .plan_exercise { display: flex; flex-direction: column; gap: 4px; }
-.plan_exercise > strong { font-size: 17px; overflow-wrap: anywhere; }
+.plan_title { display: flex; align-items: center; gap: 8px; }
+.plan_title strong { flex: 1; min-width: 0; }
+.plan_title button { flex: 0 0 44px; }
 .plan_exercise button.danger { padding: 10px 0 0; font-size: 15px; }
 .steppers { display: flex; gap: 12px; margin-top: 8px; }
 
@@ -177,7 +188,7 @@ button.round.active { background: var(--accent); color: var(--text-on-color); }
 .stepper { flex: 1; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; }
 .stepper span { grid-column: 1 / -1; margin-bottom: 4px; font-size: 14px; }
 .stepper strong { font-size: 20px; }
-.stepper button {
+.stepper button, .plan_title button {
   height: 44px;
   border: none;
   border-radius: 12px;
@@ -185,12 +196,62 @@ button.round.active { background: var(--accent); color: var(--text-on-color); }
   color: var(--accent-text);
   font-size: 22px;
 }
-.stepper button:disabled { opacity: 0.3; }
+.stepper button:disabled, .plan_title button:disabled { opacity: 0.3; }
+
+/* ---------- "Workout" screen (WorkoutScreen.jsx) ---------- */
+.date_row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.date_row input { flex: 1; min-width: 0; margin: 0; appearance: none; }
+.other_day { display: block; }
+.screen > h2 { margin: 20px 0 12px; font-size: 20px; }
+
+.workout_exercise { display: flex; flex-direction: column; gap: 6px; }
+.workout_exercise > .muted { font-size: 14px; }
+
+/* One set: number, weight, reps, "✓" (SetRow.jsx) */
+.set_row {
+  display: grid;
+  grid-template-columns: 20px 1fr 1fr 44px;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.set_row input { height: 44px; margin: 0; text-align: center; }
+.set_row input[aria-invalid="true"] { border-color: var(--red); }
+/* Below the whole row: why the set was not saved */
+.set_row p { grid-column: 1 / -1; margin: 0 0 6px; color: var(--red); font-size: 14px; }
+
+/* ---------- "Progress" screen (ProgressScreen.jsx) ---------- */
+.progress_card h3 { margin: 20px 0 8px; font-size: 15px; }
+
+.stat_tiles { display: flex; gap: 12px; margin: 12px 0; }
+.stat_tiles div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.stat_tiles dt { font-size: 13px; }
+.stat_tiles dd { margin: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+
+.chart { width: 100%; height: 190px; }
+.chart svg:focus:not(:focus-visible) { outline: none; } /* no frame after a tap */
+.chart_tooltip {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  font-size: 13px;
+}
+.chart_tooltip strong { font-size: 15px; }
+
+.history { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.history li { display: flex; gap: 12px; padding: 8px 0; }
+.history li + li { border-top: 1px solid var(--line); }
+
+/* ---------- "Settings" screen (SettingsScreen.jsx) ---------- */
+.settings_card select { margin: 0; }
+.settings_card p { font-size: 14px; }
 
 /* ---------- Your own exercises (OwnExerciseForm.jsx) ---------- */
-.own_exercise h2 { margin: 0 0 12px; font-size: 20px; }
 .own_exercise label { display: block; color: var(--muted); font-size: 14px; }
-.own_exercise input, .own_exercise select { margin: 4px 0 12px; background: var(--bg); }
+.own_exercise input, .own_exercise select { margin: 4px 0 12px; }
 
 /* ---------- Exercise list (ExerciseList.jsx) ---------- */
 /* Stays at the top while the list scrolls below it. The -16px cancel the
@@ -212,7 +273,7 @@ button.round.active { background: var(--accent); color: var(--text-on-color); }
   display: flex;
   background: var(--card);
   border-top: 1px solid var(--line);
-  /* space taken by the line at the bottom of the iPhone */
+  /* space taken by the line at the bottom of the phone */
   padding-bottom: env(safe-area-inset-bottom);
 }
 .tab_bar button {

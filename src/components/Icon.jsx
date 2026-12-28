@@ -18,6 +18,14 @@ const icon_drawings = {
   ),
   // Three bars that grow, and the line below them
   chart: <path d="M4 20 H20 M7 16 V13 M12 16 V9 M17 16 V5" />,
+  // Two lines, each with a round button to slide
+  sliders: (
+    <>
+      <path d="M4 8 H13 M18 8 H20 M4 16 H6 M11 16 H20" />
+      <circle cx="15.5" cy="8" r="2.5" />
+      <circle cx="8.5" cy="16" r="2.5" />
+    </>
+  ),
   // Two people: a head (circle) and shoulders (curve) each
   people: (
     <>

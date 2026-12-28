@@ -6,11 +6,14 @@
 
 import { deleteOwnExercise, saveOwnExercise } from "../AppData.js";
 import { body_parts, equipment_types } from "../ExerciseSearch.js";
+import useBackButton from "../hooks/UseBackButton.js";
 import { getText } from "../TextProperties.js";
 
 const all_muscles = body_parts.flatMap((part) => part.muscles);
 
 export default function OwnExerciseForm({ exercise, onSave, onClose }) {
+  useBackButton(onClose);
+
   // React calls this with what is in the fields, by their "name"
   function saveForm(form_data) {
     const name = form_data.get("name").trim();
@@ -23,12 +26,13 @@ export default function OwnExerciseForm({ exercise, onSave, onClose }) {
       equipment: form_data.get("equipment"),
       primaryMuscles: [form_data.get("muscle")],
       secondaryMuscles: [],
+      isTimed: form_data.get("counts") === "seconds",
     });
     onSave(saved_id);
   }
 
   function onDelete() {
-    if (!confirm(getText("own_exercise.delete_confirm", exercise.name))) return;
+    if (!window.confirm(getText("own_exercise.delete_confirm", exercise.name))) return;
     deleteOwnExercise(exercise.id);
     onClose();
   }
@@ -53,6 +57,13 @@ export default function OwnExerciseForm({ exercise, onSave, onClose }) {
         text_key_start="equipment."
         options={equipment_types}
         default_option={exercise.equipment}
+      />
+      <KeySelect
+        name="counts"
+        label={getText("own_exercise.counts")}
+        text_key_start="common."
+        options={["reps", "seconds"]}
+        default_option={exercise.isTimed ? "seconds" : "reps"}
       />
       <button className="primary">{getText("common.save")}</button>
       <button className="secondary" type="button" onClick={onClose}>

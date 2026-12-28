@@ -5,9 +5,10 @@
 //
 // One exercise:
 //   { id: "Barbell_Squat", name: "Barbell Squat",
-//     category: "strength", equipment: "barbell",
+//     equipment: "barbell",
 //     primaryMuscles: ["quadriceps"],              the ones it works the most
 //     secondaryMuscles: ["calves", "glutes"] }     the ones that help
+// "Plank" also has isTimed: true. You hold the position, so it counts seconds.
 
 import MiniSearch from "minisearch";
 import all_exercises from "./data/Exercises.json";
@@ -36,12 +37,16 @@ export const equipment_types = [
 // ---------- MiniSearch settings ----------
 
 const exercise_search = new MiniSearch({
-  fields: ["name", "synonyms"], // where it searches
+  fields: ["name", "synonyms", "whole_names"], // where it searches
   // what each result brings: everything
-  storeFields: [...Object.keys(all_exercises[0]), "isOwn"],
-  extractField: (exercise, field) =>
-    field === "synonyms" ? getSynonyms(exercise.name) : exercise[field],
-  tokenize: getWordsAndPairs,
+  storeFields: [...Object.keys(all_exercises[0]), "isOwn", "isDeleted", "isTimed"],
+  extractField: (exercise, field) => {
+    if (field === "synonyms") return getSynonyms(exercise.name).join(", ");
+    if (field === "whole_names") return getWholeNames(exercise.name);
+    return exercise[field];
+  },
+  tokenize: (text, field) =>
+    field === "whole_names" ? text.split(" ") : getWordsAndPairs(text),
   searchOptions: {
     tokenize: getWords,
     combineWith: "AND", // every word must be there, in any order
@@ -60,11 +65,20 @@ useAppData.subscribe((data, old_data) => {
 });
 exercise_search.addAll(useAppData.getState().own_exercises);
 
-// "Butterfly" -> "pec deck"
+// "Butterfly" -> ["pec deck", "pectoral machine"]
 function getSynonyms(exercise_name) {
-  return Object.keys(exercise_synonyms)
-    .filter((synonym) => exercise_synonyms[synonym].includes(exercise_name))
-    .join(", ");
+  return Object.keys(exercise_synonyms).filter((synonym) =>
+    exercise_synonyms[synonym].includes(exercise_name),
+  );
+}
+
+// The name and each synonym as one single word: "Butterfly" -> "Butterfly pecdeck
+// pectoralmachine". Typing "pec deck" searches "pecdeck" too (makeQuery), so an
+// exercise with that whole name comes before the ones that only have the same words.
+function getWholeNames(exercise_name) {
+  return [exercise_name, ...getSynonyms(exercise_name)]
+    .map((name) => getWords(name).join(""))
+    .join(" ");
 }
 
 // "Sit-Up (Weighted)" -> ["Sit", "Up", "Weighted"]
@@ -93,13 +107,26 @@ export function findExercises(search_text, chosen_area) {
   return exercise_search.search(makeQuery(search_text), makeAreaFilter(chosen_area));
 }
 
-// "sit ups" -> "sit" AND "ups", OR "situps"
+// "sit ups" -> "sit" AND "ups", OR "situps".
+// And an exercise with that whole name, or that synonym, comes first.
 function makeQuery(search_text) {
   const words = getWords(search_text);
   if (words.length === 0) return MiniSearch.wildcard; // everything
   return {
     combineWith: "OR",
-    queries: [{ combineWith: "AND", queries: words }, words.join("")],
+    fields: ["name", "synonyms"],
+    queries: [
+      { combineWith: "AND", queries: words },
+      words.join(""),
+      {
+        queries: [words.join("")],
+        fields: ["whole_names"],
+        boost: { whole_names: 20 },
+        prefix: false,
+        fuzzy: 0.15, // accepts 1 wrong letter ("leg curls" = "leg curl"),
+        maxFuzzy: 2, // or 2 in the longer names
+      },
+    ],
   };
 }
 
@@ -109,14 +136,18 @@ function makeQuery(search_text) {
 function makeAreaFilter(chosen_area) {
   const getOwnBoost = (exercise) => (exercise.isOwn ? 3 : 1);
   if (chosen_area === "") {
-    return { boostDocument: (id, word, exercise) => getOwnBoost(exercise) };
+    return {
+      filter: (exercise) => !exercise.isDeleted,
+      boostDocument: (id, word, exercise) => getOwnBoost(exercise),
+    };
   }
   const body_part = body_parts.find((part) => part.name === chosen_area);
   const chosen_muscles = body_part ? body_part.muscles : [chosen_area];
   const hasChosen = (muscles) => muscles.some((muscle) => chosen_muscles.includes(muscle));
   return {
     filter: (exercise) =>
-      hasChosen(exercise.primaryMuscles) || hasChosen(exercise.secondaryMuscles),
+      !exercise.isDeleted &&
+      (hasChosen(exercise.primaryMuscles) || hasChosen(exercise.secondaryMuscles)),
     boostDocument: (id, word, exercise) =>
       getOwnBoost(exercise) * (hasChosen(exercise.primaryMuscles) ? 2 : 1),
   };

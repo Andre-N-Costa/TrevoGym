@@ -10,10 +10,10 @@
 //   title          what is shown at the top ("Monday")
 //   chosen_ids     the exercises that show a "✓"
 //   onExerciseTap  what to do when one is tapped
-//   onClose        what "Done" does
+//   onClose        what "Done" does, and the back button of Android
 // "Create exercise" opens OwnExerciseForm in place of the list.
 //
-// Only the first 50 are drawn (there are almost 900); "Show more" adds 50.
+// Only the first 50 are drawn (there are 901); "Show more" adds 50.
 
 import { useRef, useState } from "react";
 import BodyPartSelect from "./BodyPartSelect.jsx";
@@ -21,11 +21,13 @@ import ExerciseRow from "./ExerciseRow.jsx";
 import OwnExerciseForm from "./OwnExerciseForm.jsx";
 import { useAppData } from "../AppData.js";
 import { findExercises } from "../ExerciseSearch.js";
+import useBackButton from "../hooks/UseBackButton.js";
 import { getText } from "../TextProperties.js";
 
 const page_size = 50;
 
 export default function ExerciseList({ title, chosen_ids, onExerciseTap, onClose }) {
+  useBackButton(onClose);
   useAppData((data) => data.own_exercises); // draws again when they change
   const [search_text, setSearchText] = useState("");
   const [chosen_area, setChosenArea] = useState(""); // "" = the whole body
@@ -128,7 +130,7 @@ export default function ExerciseList({ title, chosen_ids, onExerciseTap, onClose
           type="button"
           onClick={() => setShownCount(shown_count + page_size)}
         >
-          {getText("exercises.show_more")}
+          {getText("common.show_more")}
         </button>
       )}
 

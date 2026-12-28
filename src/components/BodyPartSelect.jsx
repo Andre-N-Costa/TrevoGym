@@ -1,5 +1,5 @@
 // BodyPartSelect.jsx: the menu to choose a part of the body, or only one muscle.
-// It is a normal <select>, so the iPhone shows its own menu:
+// It is a normal <select>, so the phone shows its own menu:
 //
 //   Whole body
 //   Arms            <- title of the group (<optgroup>)

@@ -1,0 +1,19 @@
+<!-- The app icon: a four-leaf clover ("trevo") in the middle of a dumbbell.
+     The .png files next to it are copies of this drawing. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#1b7f3a"/>
+  <g fill="#ffffff">
+    <rect x="52" y="240" width="408" height="32" rx="16"/>
+    <rect x="70" y="196" width="34" height="120" rx="14"/>
+    <rect x="408" y="196" width="34" height="120" rx="14"/>
+    <rect x="112" y="156" width="40" height="200" rx="16"/>
+    <rect x="360" y="156" width="40" height="200" rx="16"/>
+  </g>
+  <!-- One leaf, drawn 4 times. The green line around it separates it from the bar -->
+  <g transform="translate(256 256)" fill="#ffffff" stroke="#1b7f3a" stroke-width="12" stroke-linejoin="round">
+    <path id="leaf" transform="rotate(45)" d="M0 -4 C-34 -44 -84 -100 -40 -120 C-16 -128 0 -110 0 -96 C0 -110 16 -128 40 -120 C84 -100 34 -44 0 -4 Z"/>
+    <use href="#leaf" transform="rotate(90)"/>
+    <use href="#leaf" transform="rotate(180)"/>
+    <use href="#leaf" transform="rotate(270)"/>
+  </g>
+</svg>

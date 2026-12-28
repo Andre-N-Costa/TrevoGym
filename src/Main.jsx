@@ -4,11 +4,16 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
+import { useAppData } from "./AppData.js";
 import { getText } from "./TextProperties.js";
 import "./Styles.css";
 
-// <html lang="...">: tells the iPhone which language the page is in
-document.documentElement.lang = getText("common.locale");
+// <html lang="...">: tells the phone which language the page is in
+function setPageLanguage() {
+  document.documentElement.lang = getText("common.locale");
+}
+setPageLanguage();
+useAppData.subscribe(setPageLanguage); // and again when you change it
 
 const root_element = document.getElementById("root");
 

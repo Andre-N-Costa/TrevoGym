@@ -1,8 +1,8 @@
 {
   // launch.json: what the VS Code Run button (F5) does in this project.
   //
-  //   F5 -> starts the app server (Vite) -> server ready -> opens the app in Edge
-  //   Stop (Shift+F5) -> stops the server
+  //   F5 -> starts the app server (Vite) -> Vite opens the app in Firefox
+  //   Stop (Shift+F5) -> stops the server (the Firefox tab stays open)
   "version": "0.2.0",
   "configurations": [
     {
@@ -11,18 +11,10 @@
       "request": "launch",
       // The app server: the same program that "npm run dev" starts
       "program": "${workspaceFolder}/node_modules/vite/bin/vite.js",
+      "args": ["--open"], // open the app when the server is ready
+      "env": { "BROWSER": "firefox" }, // in this browser
       "cwd": "${workspaceFolder}",
-      "console": "integratedTerminal",
-      // When Vite prints "ready in 200 ms", open the app
-      "serverReadyAction": {
-        "pattern": "ready in",
-        "uriFormat": "http://localhost:5174/",
-        "action": "debugWithEdge",
-        // Where the code is, so breakpoints in VS Code work
-        "webRoot": "${workspaceFolder}",
-        // Stopping the server also closes the Edge window
-        "killOnServerStop": true
-      }
+      "console": "integratedTerminal"
     }
   ]
 }

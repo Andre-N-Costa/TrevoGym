@@ -24,10 +24,11 @@ function makeAppExercise(source_exercise) {
   return {
     id: source_exercise.id,
     name: source_exercise.name,
-    category: makeKey(source_exercise.category),
     equipment: makeKey(source_exercise.equipment ?? "other"),
     primaryMuscles: source_exercise.primaryMuscles.map(makeKey),
     secondaryMuscles: source_exercise.secondaryMuscles.map(makeKey),
+    // "static" = you hold the position, so it is counted in seconds and not in reps
+    ...(source_exercise.force === "static" && { isTimed: true }),
   };
 }
 

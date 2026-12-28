@@ -10,13 +10,14 @@ import DayPicker from "../components/DayPicker.jsx";
 import ExerciseList from "../components/ExerciseList.jsx";
 import PlanExerciseCard from "../components/PlanExerciseCard.jsx";
 import { addPlanExercise, removePlanExercise, useAppData } from "../AppData.js";
+import { getDayExercises } from "../Calculations.js";
 import { getExercise } from "../ExerciseSearch.js";
-import { getDayName, getMuscleNames } from "../TextFormat.js";
+import { getDayName, getMuscleNames, getWeekDay } from "../TextFormat.js";
 import { getText } from "../TextProperties.js";
 
 export default function PlansScreen() {
   const plan_exercises = useAppData((data) => data.plan_exercises);
-  const [chosen_day, setChosenDay] = useState(new Date().getDay()); // opens on today
+  const [chosen_day, setChosenDay] = useState(getWeekDay(new Date())); // opens on today
   const [is_adding, setIsAdding] = useState(false);
   const screen_ref = useRef(null);
 
@@ -25,19 +26,16 @@ export default function PlansScreen() {
     screen_ref.current.closest(".screen").scrollTop = 0;
   }, [is_adding]);
 
-  // The second condition skips an exercise that a newer list no longer has
-  const day_exercises = plan_exercises.filter(
-    (plan_exercise) =>
-      plan_exercise.day === chosen_day && getExercise(plan_exercise.exerciseId),
-  );
+  const day_exercises = getDayExercises(plan_exercises, chosen_day);
   const day_ids = day_exercises.map((plan_exercise) => plan_exercise.exerciseId);
   // Set = without repeated muscles
   const day_muscles = [...new Set(day_ids.flatMap((id) => getExercise(id).primaryMuscles))];
 
-  // In the list: adds the exercise, or removes it if it is already in the day
+  // In the list: adds the exercise (30 seconds or 10 reps), or removes it if it is
+  // already in the day
   function onExerciseTap(exercise_id) {
     if (day_ids.includes(exercise_id)) removePlanExercise(chosen_day, exercise_id);
-    else addPlanExercise(chosen_day, exercise_id);
+    else addPlanExercise(chosen_day, exercise_id, getExercise(exercise_id).isTimed ? 30 : 10);
   }
 
   return (
@@ -57,10 +55,12 @@ export default function PlansScreen() {
               ? getText("plans.empty_day", getDayName(chosen_day))
               : getText("plans.works", getMuscleNames(day_muscles))}
           </p>
-          {day_exercises.map((plan_exercise) => (
+          {day_exercises.map((plan_exercise, index) => (
             <PlanExerciseCard
               key={plan_exercise.exerciseId}
               plan_exercise={plan_exercise}
+              previous_exercise={day_exercises[index - 1]}
+              next_exercise={day_exercises[index + 1]}
             />
           ))}
           <button className="primary" type="button" onClick={() => setIsAdding(true)}>

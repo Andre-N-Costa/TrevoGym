@@ -4,6 +4,7 @@
 //   getText("tab.plans")         -> "Plans"
 //   getText("some.key", "Squat") -> {0} in the text becomes "Squat"
 
+import { useAppData } from "./AppData.js";
 // "?raw" makes Vite give us the file as plain text
 import text_pt_file from "./texts/Text_pt.properties?raw";
 import text_en_file from "./texts/Text_en.properties?raw";
@@ -13,8 +14,9 @@ const texts_by_language = {
   en: readProperties(text_en_file),
 };
 
-// The language of the app: "pt" or "en"
-const current_language = "pt";
+// ["pt", "en"]: the ones you can choose in Settings. To add one, import its file above
+// and write its name in every .properties file (settings.language_<name>).
+export const languages = Object.keys(texts_by_language);
 
 // Turns "key=text" lines into { key: "text" }. Skips comments (#) and empty lines.
 function readProperties(file_text) {
@@ -30,10 +32,12 @@ function readProperties(file_text) {
   return texts;
 }
 
-// Returns the text of key, with {0}, {1}... replaced by values.
+// Returns the text of key in the language chosen in Settings, with {0}, {1}...
+// replaced by values.
 // If the key is missing, shows the key itself so it is easy to spot.
 export function getText(key, ...values) {
-  let text = texts_by_language[current_language][key] ?? key;
+  const { language } = useAppData.getState();
+  let text = texts_by_language[language][key] ?? key;
   values.forEach((value, value_index) => {
     text = text.replaceAll(`{${value_index}}`, value);
   });

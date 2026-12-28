@@ -1,5 +1,5 @@
 // EmptyScreen.jsx: a card with one message, for a screen with nothing to show.
-// For now every tab uses it. Each step replaces one with the real screen.
+// Used by Friends, until its step is built, and by Progress before your first workout.
 
 import { getText } from "../TextProperties.js";
 

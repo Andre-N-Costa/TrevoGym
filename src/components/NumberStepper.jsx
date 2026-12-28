@@ -1,20 +1,20 @@
-// NumberStepper.jsx: a number with a - and a + button, from 1 to 99.
-// The parent keeps the number.
+// NumberStepper.jsx: a number with a - and a + button, from 1 to "highest".
+// Each tap changes it by "step". The parent keeps the number.
 //
 //       Sets
 //    -   3   +
 
 import { getText } from "../TextProperties.js";
 
-export default function NumberStepper({ label, value, onChange }) {
+export default function NumberStepper({ label, value, step = 1, highest = 99, onChange }) {
   return (
     <div className="stepper" role="group" aria-label={label}>
       <span className="muted">{label}</span>
       <button
         type="button"
         aria-label={getText("common.less")}
-        disabled={value <= 1}
-        onClick={() => onChange(value - 1)}
+        disabled={value - step < 1}
+        onClick={() => onChange(value - step)}
       >
         −
       </button>
@@ -22,8 +22,8 @@ export default function NumberStepper({ label, value, onChange }) {
       <button
         type="button"
         aria-label={getText("common.more")}
-        disabled={value >= 99}
-        onClick={() => onChange(value + 1)}
+        disabled={value + step > highest}
+        onClick={() => onChange(value + step)}
       >
         +
       </button>
