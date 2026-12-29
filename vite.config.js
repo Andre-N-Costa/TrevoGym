@@ -14,7 +14,8 @@ import { VitePWA } from "vite-plugin-pwa";
 const installable_app = VitePWA({
   injectRegister: "script-defer",
   workbox: {
-    globPatterns: ["**/*.{js,css,html,png,svg}"], // what it keeps
+    // What it keeps. index-*.map: the source map, so the logs also work without internet
+    globPatterns: ["**/*.{js,css,html,png,svg}", "assets/index-*.map"],
     // A new version is kept while you use the old one, and opens the next time
     skipWaiting: true,
     clientsClaim: true,
@@ -47,7 +48,29 @@ export default defineConfig({
   ],
   // "./" = the files are next to index.html, so the app works in any address
   base: "./",
+  // For the logs (src/logs/CodePlace.js), which show the file and the line of your code also
+  // in the published app:
+  //   sourcemap       makes the file that says where each part of the code came from
+  //   minify          makes the code smaller, but keeps the names of the functions, and
+  //                   does not join them (compress), or the lines would be wrong
+  //   codeSplitting   the libraries in another file, so the source map of yours is small
+  build: {
+    sourcemap: true,
+    rolldownOptions: {
+      output: {
+        sourcemapExcludeSources: true,
+        minify: { compress: false, mangle: { keepNames: true }, codegen: true },
+        codeSplitting: { groups: [{ name: "libraries", test: /node_modules/ }] },
+      },
+    },
+  },
   // 5174, because TrevoFinance-React uses 5173: both can run at the same time.
   // strictPort = give an error if it is taken, instead of using another one.
-  server: { port: 5174, strictPort: true },
+  server: {
+    port: 5174,
+    strictPort: true,
+    // What the app writes in the console of the browser is also in the terminal of
+    // VS Code: the logs ("log", from src/logs/Log.js), the warnings and the errors
+    forwardConsole: { logLevels: ["log", "warn", "error"] },
+  },
 });

@@ -1,6 +1,6 @@
 # TrevoGym: how the code connects
 
-Version: step 6 (settings, install on the iPhone and on Android, open without internet).
+Built until step 7 (accounts and online data).
 Update this file with every code change.
 
 ## Steps
@@ -10,17 +10,20 @@ Update this file with every code change.
 | 1 | Foundation: React, the tabs, texts in two languages, light and dark mode | built |
 | 2 | Exercise list: search by name or by part of the body | built |
 | 3 | Plans: a weekly plan, with exercises picked from the list, and your own exercises | built |
-| 4 | Workout: sets, reps and weights of today or of an older date, from the plan | built |
+| 4 | Workout: sets, reps and weights of today or of an older day of this week, from the plan | built |
 | 5 | Progress: charts and stats | built |
-| 6 | Settings (language, backup), publish, install on the iPhone and on Android, open without internet | built |
-| 7 | Accounts and online data | next |
-| 8 | Friends: share plans, see the progress of each other | |
+| 6 | Settings (language, backup, logs), publish, install on the iPhone and on Android, open without internet | built |
+| 7 | Accounts and online data | built |
+| 8 | Friends: share plans, see the progress of each other | next |
 
-The exercises come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db):
-a file with 800+ exercises and the muscles each one works. The app searches in it with
+The exercises are in the database, and the app also comes with a first list of them, to
+work without internet. They came from
+[free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain), but nothing
+is downloaded from there. The app searches in them with
 [MiniSearch](https://github.com/lucaong/minisearch). See "Exercises".
 
-Not decided yet: which online service keeps the accounts and the shared data (step 7).
+The accounts and the online data are in [Supabase](https://supabase.com), a PostgreSQL
+database that you can query with SQL. See "Account" and "Database".
 
 ## What runs when the app opens
 
@@ -28,6 +31,7 @@ Not decided yet: which online service keeps the accounts and the shared data (st
 index.html
   └─ <script src="/src/Main.jsx">
        ├─ imports Styles.css
+       ├─ startLog(), startAccount(), startExercises()
        ├─ sets the language of the page (<html lang>)
        └─ createRoot(#root).render(<App />)
             └─ App.jsx  (state: active_tab_index = 0, the first tab)
@@ -91,21 +95,18 @@ order. "Remove" asks first, and never deletes workouts.
 
 ```
 <WorkoutScreen>            gets today's date from hooks/UseToday.js;
-  │                        keeps chosen_date and plan_day
-  ├─ <DateField>           in the top bar: today, or an older date
-  ├─ <DayPicker>           the week of that date, with the numbers of the days;
+  │                        keeps chosen_date
+  ├─ <DayPicker>           this week, with the numbers of the days;
   │                        the same component as in Plans
-  ├─ "Plan: Monday"        which day of the plan
-  └─ <WorkoutExerciseCard> per exercise of that day; "Last time" and "Add set".
+  └─ <WorkoutExerciseCard> per exercise of that date; "Last time" and "Add set".
        │                   A <FoldRow>: it starts open in the first one with sets to do
        └─ <SetRow> per set (weight, reps or seconds, "✓")
 ```
 
-A set is saved with the chosen date. Another date also opens the plan of its day of the
-week, but you can choose any day of the plan in the menu: a text then says in which date
-it is saved. Days after today cannot be chosen.
-What was done on that date and is not in that day of the plan is shown at the end
-(`getOtherExercises`), so every set of an old date can be changed or taken out.
+A set is saved with the chosen date. You can go back to the older days of this week, to
+correct something; days after today cannot be chosen. The plan is only seen in Plans.
+The list has the plan of that day of the week and then everything else that was done on
+that date (`getDateExercises`), so every set of these days can be changed or taken out.
 
 A set is only saved with 0 to 999 kg and 1 to 999 whole reps or seconds. With other
 numbers, `SetRow` shows a red field and says what is accepted.
@@ -117,14 +118,14 @@ the same set of the last time, or the set before it today, or the reps of the pl
 
 ```
 <ProgressScreen>            gets workout_sets; without any, shows a message
-  ├─ <ExerciseProgress>     keeps chosen_id and chosen_metric
-  │    ├─ <StatTiles>       record, change since the first workout, workouts
-  │    ├─ <ProgressChart type="line">   one point for each workout
-  │    └─ <HistoryList>     the workouts of that exercise
-  └─ <WeekProgress>         this week, and the last 8 weeks or all; keeps shows_all
-       ├─ <StatTiles>
-       ├─ <ProgressChart type="bar">    one bar for each week
-       └─ <HistoryList>     the numbers of each week, only with all the weeks
+  ├─ <WeekProgress>         this week, and the last 8 weeks or all; keeps shows_all
+  │    ├─ <StatTiles>
+  │    ├─ <ProgressChart type="bar">    one bar for each week
+  │    └─ <HistoryList>     the numbers of each week, only with all the weeks
+  └─ <ExerciseProgress>     keeps chosen_id and chosen_metric
+       ├─ <StatTiles>       record, change since the first workout, workouts
+       ├─ <ProgressChart type="line">   one point for each workout
+       └─ <HistoryList>     the workouts of that exercise
 ```
 
 Nothing new is saved: every number comes from `workout_sets`, calculated in
@@ -148,16 +149,19 @@ item there and its text `progress.<name>` in both languages.
 
 ```
 <SettingsScreen>
+  ├─ AccountCard     sign in, create, sign out, delete (Account.js)
   ├─ LanguageCard    changeLanguage("en") -> AppData.js
-  └─ BackupCard      exportBackup / readBackupText (Backup.js), loadBackup (AppData.js)
+  ├─ BackupCard      exportBackup / readBackupText (Backup.js), loadBackup (AppData.js)
+  ├─ LogCard         readLogFiles (Log.js) -> saveFiles (FileShare.js)
+  └─ "Version 1.0"   app_version (Version.js), the only place with this number
 ```
 
 The language is saved in `AppData.js`, and `getText` reads it from there. When it
 changes, `SwipeScreens` starts every screen again (`key={language}`), so all the texts
 are written again. The menu is made from the `languages` array, in `TextProperties.js`.
 
-A backup is a file with everything in `AppData.js` but the language. Before it takes
-the place of your data, [Valibot](https://valibot.dev) compares it with `backup_shape`,
+A backup is a file with your plan, exercises and workouts. Before it takes the place of
+your data, [Valibot](https://valibot.dev) compares it with `backup_shape`,
 in `Backup.js`: a wrong file is refused and your data does not change. When you add
 something to the data, add it there too.
 
@@ -204,11 +208,13 @@ push to main -> .github/workflows/deploy.yml
   npm ci -> npm test -> npm run build -> dist/ -> GitHub Pages
 ```
 
-If a test fails, nothing is published. The steps to do once are in `README.md`.
+If a test fails, nothing is published. The steps are in `README.md`: raise
+`app_version`, in `src/Version.js`, every time. It is not the `version` of `AppData.js`,
+which only changes with the shape of the data.
 
 ## Your data
 
-Everything you create is in `src/AppData.js`, kept by
+Everything you create is in `src/data/AppData.js`, kept by
 [Zustand](https://github.com/pmndrs/zustand). It does three things for us:
 
 ```
@@ -224,6 +230,9 @@ tap + in the sets
 | `plan_exercises` | `{ day: 0, exerciseId: "Barbell_Squat", sets: 3, reps: 10 }` (0 = Monday ... 6 = Sunday). Their order is the order on the screen |
 | `own_exercises` | Same shape as the ones in `Exercises.json`, with `isOwn: true` (and `isDeleted: true` after you delete it: old workouts still need its name) |
 | `language` | `"pt"` or `"en"` |
+| `account` | `{ id, email }`, or `null` when you are signed out. Never the password |
+| `unsent_changes` | `{ "workout_sets 2026-12-28 Barbell_Squat 1": { table, item } }`: what your account does not have yet |
+| `closed_account_id` | The account that closed by itself, and that this data is still of; `null` = none |
 | `workout_sets` | `{ date: "2026-12-28", exerciseId: "Barbell_Squat", set: 1, weight: 62.5, reps: 10 }` (kg) |
 
 In the exercises with `isTimed: true` (you hold the position: plank, dead hang), `reps`
@@ -231,21 +240,194 @@ has the seconds. So the plan, the workouts and the backup have only one shape.
 
 `version` in `AppData.js`: when the shape of the data changes, raise it and change
 `updateOldData`, so the plans already saved keep working. Version 2 made Monday the
-day 0 (before, it was Sunday).
+day 0 (before, it was Sunday). Version 3 closed the accounts that were in Firebase.
+
+## Account
+
+The account is optional. Without it, everything stays only in the phone. With it, the phone
+still has everything, and the database has a copy:
+
+```
+a tap on "✓"
+  AppData.js: changeData
+    -> workout_sets, in the phone, at once
+    -> unsent_changes: the same set, waiting to be sent    (getChanges, DataChanges.js)
+  OnlineData.js: sendChanges
+    -> save_my_data(changes), in the database              (database/Functions.sql)
+    -> confirmSent: it leaves unsent_changes
+    -> "changed", to your other devices                    (Supabase Realtime)
+         OnlineData.js: receiveData -> get_my_data()
+           -> loadOnlineData (AppData.js) -> the screens
+```
+
+The same, step by step and with the data that goes each way, is in
+[DatabaseFlow.html](DatabaseFlow.html): open it in the browser.
+
+| File | What it does |
+| --- | --- |
+| `src/online/Account.js` | Create, sign in, sign out, new password, delete |
+| `src/online/OnlineData.js` | Sends, receives, and tells the other devices |
+| `src/online/SupabaseProject.js` | The connection to your Supabase project |
+| `src/data/DataChanges.js` | What is different between two versions of the data. No internet here |
+
+What happens:
+
+- **Sign in:** the data comes from the account. What you made in the phone without an
+  account goes to it. If both have the same set, or a plan for the same day, the one of
+  the account stays.
+- **Two accounts are never mixed:** what is of one account leaves the phone when another one
+  opens, and nothing is sent or received if the session is of another account
+  (`checkSession`).
+- **Without internet, or with the project paused:** the changes stay in `unsent_changes`,
+  also with the app closed. Settings says how many. They go when the internet comes back,
+  when you open the app, or with the next change. If the app was without internet for more
+  than one hour, the session has to be renewed first: it can take a minute.
+- **What comes from the account** takes the place of what is in the phone, with
+  `unsent_changes` on top. So nothing you did is lost, and what you removed in another
+  device goes away here too.
+- **The same set changed in two phones:** the last one to be sent stays. A day of the plan
+  counts as one thing.
+- **Sign out:** the data leaves the phone, so it only works after everything was sent.
+- **The account closes by itself** (the password changed in another device, for example):
+  the data stays in the phone, with `closed_account_id`. Sign in to the same account, and
+  what was not sent goes. With another account, it leaves the phone.
+- **Delete the account:** the data leaves the database and the app. Your other
+  devices do the same when they next ask for the data. Only a backup file keeps it.
+- **Forgotten password:** the link of the email opens the app with `#type=recovery` in the
+  address, and `AccountCard` shows only the form for the new one.
+
+**The address and the key** of the project are not in the code. On your PC they are in
+`.env.local`, which git ignores (`.env.example` shows how to make it). On GitHub they are
+secrets, which `deploy.yml` gives to the build. Whoever opens the published app can still
+see them, because the browser needs them: what protects the data are the rules of the
+database.
+
+## Database
+
+```
+auth.users                 made by Supabase: email and password (encoded)
+   │ 1:1
+users                      id, email, created_at
+   │
+   ├──< exercises          id, owner_id, code, name, equipment, primary_muscles,
+   │       ▲  ▲            secondary_muscles, is_timed, is_deleted
+   │       │  │
+   ├──< plan_exercises     user_id, day, position, exercise_id, sets, reps
+   │          │
+   └──< workout_sets       user_id, date, exercise_id, set_number, weight, reps
+
+──<  one person has many          ▲  exercise_id: which exercise it is
+```
+
+| File, in `database/` | What it has | When to run it, in the SQL Editor |
+| --- | --- | --- |
+| `Tables.sql` | The tables, and who can see each line | Once |
+| `Functions.sql` | What the app asks for: `get_exercises`, `get_my_data`, `save_my_data`, `delete_my_account` | Once, and when it changes |
+| `Exercises.sql` | The first exercises of the app | Once |
+| `Queries.sql` | Examples of queries, and how to add or change an exercise of the app | When you want |
+
+- **`exercises`** has the ones of the app (`owner_id` is null) and the ones that each person
+  created. `code` is the id that the app uses (`Barbell_Squat`); `id` is only a number, to
+  link the tables. Two people can have the same `code`, but never the same `id`.
+- **No repeated lines:** the primary key of `workout_sets` is person + date + exercise +
+  number of the set, and the one of `plan_exercises` is person + day + exercise.
+- **Rules (RLS):** the database adds "and it is yours" to everything the app asks. Even
+  with the key and another app, nobody sees or changes the lines of another person.
+- **Functions:** the app does not write in the tables one by one. `save_my_data` saves all
+  the changes or none, and `get_my_data` gives everything in one answer.
+
+The phone also has a copy of the exercises of the app, because the search has to work
+without internet and without an account. See "Exercises".
+
+When you add something to the data, add it to `Tables.sql`, to the two functions and to
+`DataChanges.js`.
+
+`.github/workflows/keep-awake.yml` reads one exercise three times a day, because Supabase
+pauses a free project after a week almost without use.
+
+## Logs
+
+`src/logs/Log.js` writes what happens in the app to files, one for each day. Below each event
+are the places in the code, from where it was written back to the tap that started it:
+
+```
+logs/                     only the last 7 days: today and the 6 before
+  log-2026-12-27.txt
+  log-2026-12-28.txt
+
+22:58:02 INFO  workout: set saved {"date":"2026-12-28","exerciseId":"Leg_Press", ...}
+    at changeData (src/data/AppData.js:69)
+    at saveWorkoutSet (src/data/AppData.js:181)
+    at saveSet (src/components/SetRow.jsx:49)
+    at onDoneTap (src/components/SetRow.jsx:71)
+```
+
+**To find a problem:** look for `ERROR`. The first `at` is the line that failed, and the
+events above it are what was done before. In the terminal of VS Code, Ctrl + click on a
+place opens that line. In a file that came from a phone, look at the version in the last
+`app: opened`: the numbers of the lines are the ones of that version.
+
+| Level | Function | Events |
+| --- | --- | --- |
+| `INFO` | `writeLog` | Every change of the data (`changeData`, in `AppData.js`); backup made or loaded; app opened, left and opened again; the tab where you stopped |
+| `WARN` | `writeWarning` | What the app refused: a wrong number in a set, a wrong backup file; files that the phone cannot share |
+| `ERROR` | `writeError` | Every error that no other part of the code takes care of (`startLog`); data that could not be read; files that could not be made |
+
+To add an event, call `writeLog("area: what happened", { details })`; the places are added
+alone. A new function that changes the data only needs to use `changeData`.
+
+```
+something happens
+  writeLog("workout: set saved", { ... })
+    -> new Error() keeps where the code is now, and the event waits for its turn
+    -> getCodePlaces (CodePlace.js): the stack of that error + the source maps -> file and line
+    -> saveWaitingEvents adds the text at the end of the file of its day
+    -> is the file new? deleteOldFiles takes out the ones before the last 7 days
+```
+
+A **source map** is a file that Vite makes, and says where each part of the code came from.
+Without it, the published app only knows places like `index-BIkb2OxC.js:1:48211`. For this,
+`build` in `vite.config.js` makes the source maps, keeps the names of the functions, and
+puts the libraries in another file. The map of your code is kept in the phone, so it also
+works without internet.
+
+The folder is private: the browser keeps it for this app only
+([origin private file system](https://developer.mozilla.org/docs/Web/API/File_System_API/Origin_private_file_system)),
+and no other app opens it, not even Files on the iPhone. The way out is the button in
+Settings, which shares or downloads the files. Nothing is sent to the internet.
+
+With F5, the same text is also in the **Terminal** of VS Code, as it happens: `Log.js`
+writes it in the console of the browser, and Vite sends that console there
+(`forwardConsole`, in `vite.config.js`). Vite also shows the code around each error. The
+published app writes only to the files.
+
+They are `.txt` because Chrome on Android does not share `.log` files. The iPhone needs
+iOS 26 or newer; without it, the app works the same, only without logs.
 
 ## Exercises
 
 ```
-free-exercise-db (internet)
-  └─ scripts/UpdateExercises.js     run by hand, only to get a newer list
-       │    also adds the ones in scripts/ExtraExercises.js
-       └─ src/data/Exercises.json   901 exercises, inside the app
-            └─ src/ExerciseSearch.js    findExercises(search_text, chosen_area)
-                 │    uses MiniSearch and src/data/ExerciseSynonyms.js
-                 └─ <ExerciseList>      draws the result
-                      ├─ <BodyPartSelect>
-                      └─ <ExerciseRow>  one per exercise
+table "exercises" (database)
+  └─ get_exercises(known_version)      gives the list, or nothing if it is the same
+       └─ src/online/OnlineExercises.js    asks when the app opens, when you come back to
+            │                              it, and when the internet is back
+            └─ src/data/AppExercises.js    keeps the list in the phone; before the first
+                 │                         answer, it is src/data/Exercises.json
+                 └─ src/data/ExerciseSearch.js    findExercises(search_text, chosen_area)
+                      │    uses MiniSearch and src/data/ExerciseSynonyms.js
+                      └─ <ExerciseList>      draws the result
+                           ├─ <BodyPartSelect>
+                           └─ <ExerciseRow>  one per exercise
 ```
+
+**To add or change an exercise for everyone**, use the examples at the end of
+`database/Queries.sql`. The phones get it the next time the app is opened with internet,
+with or without an account, and the app does not have to be published again. Never change
+`code`, and never delete one: old workouts need it (`is_deleted` takes it out of the search).
+
+`Exercises.json` does not have to follow the database: it is only what a phone shows until
+the first answer. A new type of equipment or muscle does need a new version of the app,
+because its name in both languages is in the `.properties` files.
 
 The exercises you create are saved in `AppData.js`. `ExerciseSearch.js` puts them in
 the search, and updates it every time they change:
@@ -256,8 +438,7 @@ saveOwnExercise(...) -> own_exercises changes
 ```
 
 Each exercise says which muscles it works the most (`primaryMuscles`) and which
-ones help (`secondaryMuscles`). `isTimed: true` = counted in seconds; the script gives it
-to the ones that free-exercise-db calls "static", and in yours you choose it in the form.
+ones help (`secondaryMuscles`). `isTimed: true` = counted in seconds; in the ones you create, you choose it in the form.
 `body_parts`, in `ExerciseSearch.js`, says which
 muscles each part of the body has.
 
@@ -269,7 +450,7 @@ To add another name for an exercise ("pec deck" = "Butterfly"), add a line in
 one of its synonyms, that exercise comes first. The ones that only have the same words
 come after. This is done by the field `whole_names`, in `makeQuery`.
 
-The names of the exercises are only in English, as in free-exercise-db. Muscles,
+The names of the exercises are only in English. Muscles,
 parts of the body and equipment are in both languages, in the `.properties` files.
 The instructions and the images are not in the app.
 
@@ -315,10 +496,9 @@ tap "Create exercise"
   ExerciseList: setFormExercise({ name: what you typed }) -> <OwnExerciseForm>
   "Save": saveOwnExercise(...) -> onSave(id) -> it is also added to the day
 
-choose an old date in Workout
-  DateField: onDateChange("2026-12-21")  (not called with a future or unfinished date)
-  or DayPicker: onDayTap(0) -> onDateChange(the Monday of that week)
-    -> WorkoutScreen: setChosenDate, setPlanDay(0) -> the plan and the sets of that date
+choose an older day in Workout
+  DayPicker: onDayTap(0) -> WorkoutScreen: setChosenDate(the Monday of this week)
+    -> getDateExercises -> the plan and the sets of that date
 
 tap an exercise in Workout or in Plans
   FoldRow: the browser opens it and closes the other one -> showRow keeps it in view
@@ -339,6 +519,9 @@ choose "Volume" in Progress
 
 choose "English" in Settings
   LanguageCard: changeLanguage("en") -> App gets the new language -> every text changes
+
+tap "Save the logs" in Settings
+  LogCard: readLogFiles() -> a copy of each file -> saveFiles(files) -> share sheet or downloads
 
 tap "Load a copy"
   BackupCard: the file menu -> readBackupText(text) -> wrong? a warning, and stop
@@ -366,42 +549,68 @@ so a new feature cannot break an old one without us noticing.
 | `tests/LogicTests.js` | Texts, data and calculations | `npm.cmd test` in the terminal |
 | `tests/ScreenTests.js` | Fast taps, swipes and typing in the open app | In the app, F12 > Console: `(await import("/tests/ScreenTests.js")).runScreenTests()` |
 
-The screen tests put your plan away while they run and bring it back at the end.
+The screen tests put your plan away while they run and bring it back at the end. Their
+logs go to another folder, which is deleted.
+They erase the data, so they refuse to run while you are signed in to an account.
 The tests are not part of the published app.
 
 ## Files
+
+```
+src/
+  Main.jsx, App.jsx, Styles.css, Version.js   the start of the app, and its version
+  screens/      one file per tab
+  components/   the parts that the screens are made of
+  hooks/        what several components need to know from the phone (today, back button)
+  data/         your data, the exercise list, and what is calculated from them
+  online/       the account, and the connection to Supabase
+  logs/         what happens in the app, written to files
+  texts/        the texts in both languages, and values turned into text
+```
+
+A new file goes in the folder of its subject. Only what starts the app stays in `src/`.
 
 | File | Role |
 | --- | --- |
 | `index.html` | Page with `<div id="root">`; loads `src/Main.jsx` |
 | `package.json` | The packages the app uses and the `npm` commands |
 | `package-lock.json` | Exact version of each package; npm writes it, never edit it |
-| `vite.config.js` | Vite settings: React, the port (5174) and the installable app |
+| `vite.config.js` | Vite settings: React, the port (5174), the installable app and the source maps |
 | `.github/workflows/deploy.yml` | Tests, builds and publishes the app at every push to `main` |
+| `.github/workflows/keep-awake.yml` | Reads the database three times a day, so Supabase does not pause it |
+| `docs/DatabaseFlow.html` | How the app and the database talk, step by step |
+| `database/` | The tables, rules and functions of the database (see "Database") |
+| `.env.example` | How to connect the app to your Supabase project (`.env.local`) |
 | `public/icons/` | The app icon |
-| `.vscode/launch.json` | VS Code Run button (F5): starts Vite, then opens the app in Firefox |
+| `.vscode/launch.json` | VS Code Run button (F5): starts Vite, then opens the app in a Firefox connected to VS Code, for the breakpoints |
+| `.vscode/extensions.json` | The VS Code extension that F5 needs |
 | `tests/LogicTests.js`, `tests/ScreenTests.js` | Stress tests (see "Tests"); `AppFiles.js` opens the files of the app for the first one |
-| `src/Main.jsx` | Starts React |
+| `src/Main.jsx` | Starts the logs, the account and React |
+| `src/Version.js` | `app_version`, shown in "Settings"; raise it when you publish |
 | `src/App.jsx` | The `tabs` array; keeps `active_tab_index` |
 | `src/Styles.css` | Colours (light and dark) and layout |
-| `src/TextProperties.js` | `getText(key, ...values)`, in the language chosen in Settings; the `languages` array |
+| `src/texts/TextProperties.js` | `getText(key, ...values)`, in the language chosen in Settings; the `languages` array |
 | `src/texts/Text_pt.properties`, `Text_en.properties` | All UI texts (same keys) |
-| `scripts/UpdateExercises.js` | Makes `Exercises.json`; not part of the app |
-| `scripts/ExtraExercises.js` | Exercises that free-exercise-db does not have; made to be edited by hand |
-| `src/data/Exercises.json` | The exercises; made by the script, never edit it |
+| `src/data/Exercises.json` | The first list of exercises, for a phone that did not get the one of the database yet |
+| `src/data/AppExercises.js` | The exercises of the app, kept in the phone |
+| `src/online/OnlineExercises.js` | Gets that list from the database when it changes |
 | `src/data/ExerciseSynonyms.js` | Other names for the exercises; made to be edited by hand |
-| `src/ExerciseSearch.js` | `findExercises`, `body_parts` and the MiniSearch settings; only reads the list |
+| `src/data/ExerciseSearch.js` | `findExercises`, `body_parts` and the MiniSearch settings; only reads the list |
 | `src/components/ExerciseList.jsx` | Search, filter and list; keeps `search_text`, `chosen_area`, `shown_count`, `form_exercise` |
 | `src/components/BodyPartSelect.jsx` | Menu of parts of the body and muscles; the parent keeps the choice |
 | `src/components/ExerciseRow.jsx` | One exercise: name, muscles and equipment |
-| `src/AppData.js` | Your data: the only file that changes it; saved by Zustand |
-| `src/Backup.js` | Your data to a file and back; `backup_shape` says what a good file has |
-| `src/TextFormat.js` | Values turned into text: names of days and muscles, dates, numbers; also reads the numbers you type |
-| `src/Calculations.js` | Exercises of a day of the plan, sets of a date and of the last time, suggested set, weeks, `progress_metrics`; only reads the data |
+| `src/data/AppData.js` | Your data: the only file that changes it; saved by Zustand |
+| `src/online/Account.js`, `src/online/OnlineData.js`, `src/online/SupabaseProject.js`, `src/data/DataChanges.js` | The account and the online data (see "Account") |
+| `src/components/AccountCard.jsx` | The "Account" part of Settings |
+| `src/data/Backup.js` | Your data to a file and back; `backup_shape` says what a good file has |
+| `src/logs/Log.js` | `writeLog`, `writeWarning` and `writeError`: what happens in the app, in one file per day; keeps 7 days |
+| `src/logs/CodePlace.js` | `getCodePlaces`: from an error to the files and lines of your code; used by the logs |
+| `src/data/FileShare.js` | `saveFiles`: files to the share sheet or to the downloads; used by the backup and the logs |
+| `src/texts/TextFormat.js` | Values turned into text: names of days and muscles, dates, numbers; also reads the numbers you type |
+| `src/data/Calculations.js` | Exercises of a day of the plan, sets of a date and of the last time, suggested set, weeks, `progress_metrics`; only reads the data |
 | `src/hooks/UseBackButton.js` | The back button of Android closes what is open |
 | `src/hooks/UseToday.js` | Today's date; checks it again when you come back to the app |
-| `src/screens/WorkoutScreen.jsx` | "Workout": keeps `chosen_date` and `plan_day` |
-| `src/components/DateField.jsx` | A date up to today, with the calendar of the phone |
+| `src/screens/WorkoutScreen.jsx` | "Workout": keeps `chosen_date` |
 | `src/components/WorkoutExerciseCard.jsx` | One exercise of the workout, with its sets |
 | `src/components/SetRow.jsx` | One set: weight, reps (or seconds) and "✓"; warns about wrong numbers |
 | `src/screens/ProgressScreen.jsx` | "Progress": this week, and one exercise |
@@ -411,7 +620,7 @@ The tests are not part of the published app.
 | `src/components/HistoryList.jsx` | Dates and their texts, the newest first; keeps `shown_count` |
 | `src/components/StatTiles.jsx` | Numbers side by side, with their names |
 | `src/screens/FriendsScreen.jsx` | "Friends": only a message, until step 8 |
-| `src/screens/SettingsScreen.jsx` | "Settings": language and backup |
+| `src/screens/SettingsScreen.jsx` | "Settings": language, backup and logs |
 | `src/screens/PlansScreen.jsx` | "Plans": keeps `chosen_day` and `is_adding` |
 | `src/components/DayPicker.jsx` | The 7 days, with or without dates; a dot in the ones with exercises |
 | `src/components/PlanExerciseRow.jsx` | One exercise of a day: sets, reps (or seconds), order and "Remove" |

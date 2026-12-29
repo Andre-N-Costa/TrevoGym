@@ -13,17 +13,17 @@
 //   onClose        what "Done" does, and the back button of Android
 // "Create exercise" opens OwnExerciseForm in place of the list.
 //
-// Only the first 50 are drawn (there are 901); "Show more" adds 50.
+// Only the first 50 are drawn (there are more than 900); "Show more" adds 50.
 
 import { useRef, useState } from "react";
 import BodyPartSelect from "./BodyPartSelect.jsx";
 import ExerciseRow from "./ExerciseRow.jsx";
 import OwnExerciseForm from "./OwnExerciseForm.jsx";
 import ScreenFrame from "./ScreenFrame.jsx";
-import { useAppData } from "../AppData.js";
-import { findExercises } from "../ExerciseSearch.js";
+import { useAppData } from "../data/AppData.js";
+import { findExercises } from "../data/ExerciseSearch.js";
 import useBackButton from "../hooks/UseBackButton.js";
-import { getText } from "../TextProperties.js";
+import { getText } from "../texts/TextProperties.js";
 
 const page_size = 50;
 

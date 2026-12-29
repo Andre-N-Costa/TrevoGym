@@ -10,10 +10,10 @@ import { useState } from "react";
 import HistoryList from "./HistoryList.jsx";
 import ProgressChart from "./ProgressChart.jsx";
 import StatTiles from "./StatTiles.jsx";
-import { getDoneExerciseIds, getExerciseWorkouts, getMetrics } from "../Calculations.js";
-import { getExercise } from "../ExerciseSearch.js";
-import { formatNumber, getSetsText } from "../TextFormat.js";
-import { getText } from "../TextProperties.js";
+import { getDoneExerciseIds, getExerciseWorkouts, getMetrics } from "../data/Calculations.js";
+import { getExercise } from "../data/ExerciseSearch.js";
+import { formatNumber, getSetsText } from "../texts/TextFormat.js";
+import { getText } from "../texts/TextProperties.js";
 
 export default function ExerciseProgress({ workout_sets }) {
   const [chosen_id, setChosenId] = useState(""); // "" = the last one you did

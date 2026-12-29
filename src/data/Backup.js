@@ -1,17 +1,18 @@
 // Backup.js: saves all your data to a file, and reads it back.
 //
-//   Export -> iPhone: share sheet -> "Save to Files" (or send it to yourself)
-//          -> Android and computer: goes to the downloads
+//   Export -> makes the .json file -> saveFiles (FileShare.js)
 //   Import -> choose the .json file -> it is checked -> loadBackup (AppData.js)
 //
-// The file has the same as the browser: { version: 2, state: { ... } }, only without
-// the language, which stays as you chose it on each device.
+// The file has the same as the browser: { version: 3, state: { ... } }, only without
+// the language and what belongs to the account, which stay as they are on each device.
 // Valibot (https://valibot.dev) checks it, because a file with something missing
 // or wrong would stop the app from opening.
 
 import * as valibot from "valibot";
 import { data_version, useAppData } from "./AppData.js";
-import { getDateKey, week_days } from "./TextFormat.js";
+import { saveFiles } from "./FileShare.js";
+import { writeLog } from "../logs/Log.js";
+import { getDateKey, week_days } from "../texts/TextFormat.js";
 
 // 1, 2, 3...
 const whole_number = valibot.pipe(
@@ -37,7 +38,7 @@ const backup_shape = valibot.object({
     ),
     own_exercises: valibot.array(
       valibot.object({
-        id: valibot.string(),
+        id: valibot.pipe(valibot.string(), valibot.startsWith("own_")),
         isOwn: valibot.literal(true),
         isDeleted: valibot.optional(valibot.boolean()),
         isTimed: valibot.optional(valibot.boolean()),
@@ -60,7 +61,8 @@ const backup_shape = valibot.object({
 });
 
 export function makeBackupText() {
-  const { language, ...state } = useAppData.getState();
+  const { plan_exercises, own_exercises, workout_sets } = useAppData.getState();
+  const state = { plan_exercises, own_exercises, workout_sets };
   return JSON.stringify({ version: data_version, state }, null, 2);
 }
 
@@ -73,23 +75,6 @@ export function readBackupText(backup_text) {
 export async function exportBackup() {
   const file_name = `trevogym-${getDateKey(new Date())}.json`;
   const backup_file = new File([makeBackupText()], file_name, { type: "application/json" });
-
-  // The share sheet, where the iPhone can save it in Files
-  if (navigator.canShare?.({ files: [backup_file] })) {
-    try {
-      await navigator.share({ files: [backup_file] });
-      return;
-    } catch (share_error) {
-      if (share_error.name === "AbortError") return; // you closed the share sheet
-      // Any other error: this phone does not share .json files, so it is downloaded
-    }
-  }
-
-  // A normal download
-  const file_url = URL.createObjectURL(backup_file);
-  const download_link = document.createElement("a");
-  download_link.href = file_url;
-  download_link.download = file_name;
-  download_link.click();
-  URL.revokeObjectURL(file_url);
+  const result = await saveFiles([backup_file]);
+  writeLog("backup: file made", { result });
 }

@@ -8,9 +8,10 @@
 //   wrong:     a number that cannot be saved gets a red field, and a text says why
 
 import { useState } from "react";
-import { removeWorkoutSet, saveWorkoutSet } from "../AppData.js";
-import { formatNumber, getCountName, readNumber } from "../TextFormat.js";
-import { getText } from "../TextProperties.js";
+import { removeWorkoutSet, saveWorkoutSet } from "../data/AppData.js";
+import { writeWarning } from "../logs/Log.js";
+import { formatNumber, getCountName, readNumber } from "../texts/TextFormat.js";
+import { getText } from "../texts/TextProperties.js";
 
 // What can be saved: 0 to 999 kg, and 1 to 999 whole reps (or seconds)
 const isRightWeight = (weight) => weight >= 0 && weight <= 999;
@@ -41,8 +42,12 @@ export default function SetRow({
   function saveSet(new_weight_text, new_reps_text) {
     const weight = readNumber(new_weight_text);
     const reps = readNumber(new_reps_text);
-    if (!isRightWeight(weight) || !isRightCount(reps)) return;
+    if (!isRightWeight(weight) || !isRightCount(reps)) {
+      writeWarning("workout: set refused", { exercise_id, new_weight_text, new_reps_text });
+      return false;
+    }
     saveWorkoutSet({ date, exerciseId: exercise_id, set: set_number, weight, reps });
+    return true;
   }
 
   function onWeightChange(new_text) {
@@ -64,7 +69,7 @@ export default function SetRow({
   function onDoneTap() {
     setWasTapped(true);
     if (done_set) removeWorkoutSet(date, exercise_id, set_number);
-    else saveSet(weight_text, reps_text);
+    else if (saveSet(weight_text, reps_text)) forgetTyped();
   }
 
   return (

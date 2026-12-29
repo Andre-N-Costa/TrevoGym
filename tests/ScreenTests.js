@@ -7,19 +7,36 @@
 //
 // It is not part of the published app.
 
-import { useAppData } from "../src/AppData.js";
-import { getDateKey, getWeekDay } from "../src/TextFormat.js";
+import { useAppData } from "../src/data/AppData.js";
+import { readLogFiles, writeLog } from "../src/logs/Log.js";
+import { getDateKey, getWeekDay } from "../src/texts/TextFormat.js";
+import { app_version } from "../src/Version.js";
 
 const tab_count = 5;
 
-// Your plan is put away while the tests run, and comes back at the end
+// Your plan is put away while the tests run, and comes back at the end. The logs of
+// the tests go to another folder, which is deleted.
 export async function runScreenTests() {
+  // The tests erase the data, and that would also go to your account
+  if (useAppData.getState().account) throw new Error("Sign out before the tests");
+  const app_folder = await navigator.storage.getDirectory();
+  const test_folder = await app_folder.getDirectoryHandle("tests", { create: true });
+  const getDirectory = async () => test_folder;
+  try {
+    return await replaceWhile(navigator.storage, { getDirectory }, runWithYourDataAway);
+  } finally {
+    await app_folder.removeEntry("tests", { recursive: true });
+  }
+}
+
+async function runWithYourDataAway() {
   const your_data = useAppData.getState();
   const browser_confirm = window.confirm;
   window.confirm = () => true; // nobody is here to tap "OK"
   try {
     return await runEachTest();
   } finally {
+    await writeLog("test: end"); // after this line, all the others are saved
     useAppData.setState(your_data);
     window.confirm = browser_confirm;
   }
@@ -329,6 +346,30 @@ const screen_tests = {
     await waitUntil(() => getSets().length === 1, "the right numbers were not saved");
   },
 
+  async "workout: after ✓ the fields show the saved numbers, 010 is 10"() {
+    await openWorkout();
+    const [weight_field, reps_field] = findAll(".set_row input");
+    for (const [weight, reps] of [["060", "010"], ["0060", "0010"], ["60,0", "10"]]) {
+      writeInField(weight_field, weight);
+      writeInField(reps_field, reps);
+      await wait(10);
+      find(".set_row .round").click();
+      await waitUntil(() => getSets().length === 1, `${weight} x ${reps} was not saved`);
+      check(getSets()[0].weight === 60 && getSets()[0].reps === 10, "the wrong numbers were saved");
+      const isTidy = () => weight_field.value === "60" && reps_field.value === "10";
+      await waitUntil(isTidy, `the fields show ${weight_field.value} x ${reps_field.value}`);
+      find(".set_row .round").click();
+      await waitUntil(() => getSets().length === 0, "it was not removed");
+    }
+
+    // A wrong number stays in the field, to be corrected
+    writeInField(reps_field, "00");
+    await wait(10);
+    find(".set_row .round").click();
+    await waitUntil(() => find(".set_row [role=alert]"), "no warning for 00");
+    check(reps_field.value === "00", "the wrong number was erased");
+  },
+
   async "workout: the next set starts with the weight of the one before"() {
     await openWorkout();
     writeInField(find(".set_row input"), "40");
@@ -357,75 +398,70 @@ const screen_tests = {
     await screen_tests["layout: nothing is wider than the screen"]();
   },
 
-  async "workout: an old date is saved, changed and removed in that date"() {
-    await openWorkout();
-    const today = getDateKey(new Date());
-    find(".set_row .round").click();
-    await waitUntil(() => getSets().length === 1, "today was not saved");
-
-    const old_date = getOldDate(7); // the same day of the week
-    writeInField(getDateField(), old_date);
-    await waitUntil(() => !find(".set_row .active"), "it still shows the sets of today");
-    writeInField(find(".set_row input"), "45");
-    await wait(20);
-    find(".set_row .round").click();
-    await waitUntil(() => getSets().length === 2, "the old date was not saved");
-    check(getSets()[1].date === old_date && getSets()[1].weight === 45, "wrong date or weight");
-    writeInField(find(".set_row input"), "50");
-    await waitUntil(() => getSets()[1].weight === 50, "the old set did not change");
-
-    for (const wrong_date of [getOldDate(-1), "1999-12-31", ""]) {
-      writeInField(getDateField(), wrong_date);
-      await wait(20);
-      check(find(".set_row input").value === "50", `it opened "${wrong_date}"`);
-    }
-    getDateField().dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
-    await waitUntil(() => getDateField().value === old_date, "the field kept a wrong date");
-    find(".set_row .round").click();
-    await waitUntil(() => getSets().length === 1, "the old set was not removed");
-    check(getSets()[0].date === today, "it removed the one of today");
-
-    find(".date_row .link").click();
-    await waitUntil(() => getDateField().value === today, "it did not go back to today");
-    check(find(".set_row .active"), "the set of today is not there");
-  },
-
-  async "workout: the plan of another day says the date, and is still there later"() {
-    await openWorkout();
-    const today = getWeekDay(new Date());
-    const other_day = (today + 3) % 7;
-    useAppData.setState({
-      plan_exercises: [{ day: other_day, exerciseId: "Leg_Press", sets: 1, reps: 10 }],
-    });
-    writeInField(getPlanMenu(), other_day);
-    await waitUntil(() => find(".other_day"), "it does not say the date");
-    find(".set_row .round").click();
-    await waitUntil(() => getSets().length === 1, "it was not saved");
-    check(getSets()[0].date === getDateKey(new Date()), "it was saved in another date");
-    writeInField(getPlanMenu(), today);
-    await waitUntil(() => !find(".other_day"), "the text did not go away");
-    check(findAll(".workout_exercise").length === 1, "what was done today is not there");
-  },
-
-  async "workout: the week of an old date, and no day after today"() {
+  async "workout: each day of this week is saved, changed and removed in its date"() {
     await openWorkout();
     const today_day = getWeekDay(new Date());
+    const plan_exercises = [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+      day,
+      exerciseId: "Barbell_Squat",
+      sets: 2,
+      reps: 10,
+    }));
+    useAppData.setState({ plan_exercises });
     const getDays = () => findAll(".screen:nth-child(1) .day_picker button");
+    const openDay = async (day) => {
+      getDays()[day].click();
+      await waitUntil(() => getDays()[day].className === "active", `day ${day} did not open`);
+    };
     getDays().forEach((button, day) => {
       check(button.disabled === day > today_day, `day ${day} is wrong in this week`);
     });
-    writeInField(getDateField(), getOldDate(14));
-    await waitUntil(() => getDays().every((button) => !button.disabled), "an old day is closed");
-    for (let day = 0; day < 7; day++) {
-      getDays()[day].click();
-      const expected_date = getOldDate(14 + today_day - day);
-      await waitUntil(() => getDateField().value === expected_date, `day ${day}: wrong date`);
-      const number = Number(expected_date.slice(-2));
-      check(getDays()[day].textContent.includes(number), `day ${day}: wrong number`);
-      check(Number(getPlanMenu().value) === day, `day ${day}: the plan of another day`);
+
+    for (let day = 0; day <= today_day; day++) {
+      const date = getOldDate(today_day - day);
+      await openDay(day);
+      check(getDays()[day].textContent.includes(Number(date.slice(-2))), `day ${day}: number`);
+      const [year, month, number] = date.split("-");
+      const date_text = find(".top_bar .subtitle").textContent;
+      check(date_text === `${number}/${month}/${year}`, `day ${day}: it says ${date_text}`);
+      check(!find(".set_row .active"), `day ${day}: it shows the sets of another day`);
+      writeInField(find(".set_row input"), String(40 + day));
+      await wait(20);
+      find(".set_row .round").click();
+      await waitUntil(() => getSets().length === day + 1, `day ${day} was not saved`);
+      check(getSets()[day].date === date, `day ${day}: wrong date`);
+      check(getSets()[day].weight === 40 + day, `day ${day}: wrong weight`);
     }
-    find(".date_row .link").click();
-    await waitUntil(() => !find(".date_row .link"), "it did not go back to today");
+
+    // The first day again: changed, and then removed, without touching the other ones
+    await openDay(0);
+    const monday = getOldDate(today_day);
+    const getMonday = () => getSets().find((item) => item.date === monday);
+    writeInField(find(".set_row input"), "50");
+    await waitUntil(() => getMonday().weight === 50, "the old set did not change");
+    find(".set_row .round").click();
+    await waitUntil(() => !getMonday(), "the old set was not removed");
+    check(getSets().length === today_day, "it removed the one of another day");
+    await openDay(today_day); // the other tests start on today
+  },
+
+  async "workout: what is not in the plan is in the same list, and counts"() {
+    await openWorkout();
+    const day = getWeekDay(new Date());
+    useAppData.setState({
+      plan_exercises: [{ day, exerciseId: "Leg_Press", sets: 3, reps: 10 }],
+      workout_sets: [1, 2].map((set) => ({ ...makeSet("Pullups", 0, 0, 8), set })),
+    });
+    const getCards = () => findAll(".workout_exercise");
+    await waitUntil(() => getCards().length === 2, "there are not 2");
+    check(!find(".screen:nth-child(1) .screen_body > h2"), "there is a title in the middle");
+    check(find(".top_bar .pill").textContent === "2/5", "the count at the top is wrong");
+    check(getCards()[1].querySelector(".side_text").textContent === "2/2", "wrong count");
+
+    // Without a plan, what was done is still there, and it does not say that it is empty
+    useAppData.setState({ plan_exercises: [] });
+    await waitUntil(() => getCards().length === 1, "what was done is not there");
+    check(!find(".screen:nth-child(1) .secondary"), "it says that the day is empty");
   },
 
   async "workout: only one exercise is open, 60 fast taps, and what you typed stays"() {
@@ -509,7 +545,7 @@ const screen_tests = {
     check(findAll(".set_row input")[1].value === "35", "it does not suggest 35 seconds");
     find(".set_row .round").click();
     await waitUntil(() => getMetricMenu()?.value === "longest_time", "it does not show the time");
-    check(getTiles()[0].endsWith("35 s"), "the record is not in seconds");
+    check(getTiles(exercise_card)[0].endsWith("35 s"), "the record is not in seconds");
   },
 
   // Step 5
@@ -524,8 +560,8 @@ const screen_tests = {
     check(findAll(".recharts-area").length === 0, "a line with only one point");
     await openProgress([makeSet("Barbell_Squat", 0, 60, 10), makeSet("Barbell_Squat", 7, 50, 10)]);
     await waitUntil(() => findAll(".recharts-area-dot").length === 2, "there are not 2 points");
-    check(getTiles()[0].includes("60"), "the record is wrong");
-    check(getTiles()[1].includes("+10"), "the change is wrong");
+    check(getTiles(exercise_card)[0].includes("60"), "the record is wrong");
+    check(getTiles(exercise_card)[1].includes("+10"), "the change is wrong");
   },
 
   async "progress: a set done in Workout appears at once"() {
@@ -533,8 +569,8 @@ const screen_tests = {
     writeInField(find(".set_row input"), "87,5");
     await wait(10);
     find(".set_row .round").click();
-    await waitUntil(() => getTiles()[0]?.includes("87"), "the new record is not there");
-    check(getTiles()[3].endsWith("1") && getTiles()[4].endsWith("1"), "this week is wrong");
+    await waitUntil(() => getTiles(exercise_card)[0]?.includes("87"), "the new record is not there");
+    check(getTiles(week_card)[0].endsWith("1") && getTiles(week_card)[1].endsWith("1"), "this week is wrong");
   },
 
   async "progress: an exercise without weight only shows its reps"() {
@@ -565,7 +601,7 @@ const screen_tests = {
       }
     }
     check(findAll(".history li").length === 10, "it does not start with 10 workouts");
-    find(".progress_card .link").click();
+    find(`${exercise_card} .link`).click();
     await waitUntil(() => findAll(".history li").length === 20, "it does not show more");
   },
 
@@ -582,11 +618,10 @@ const screen_tests = {
     await waitUntil(() => countBars() === 8, `${countBars()} bars, not 8`);
     writeInField(getWeeksMenu(), "all");
     await waitUntil(() => countBars() === week_count, `${countBars()} bars, not ${week_count}`);
-    const weeks_card = findAll(".progress_card")[1];
-    const countWeekRows = () => weeks_card.querySelectorAll(".history li").length;
+    const countWeekRows = () => findAll(`${week_card} .history li`).length;
     check(countWeekRows() === 10, "it does not start with 10 weeks");
-    while (weeks_card.querySelector(".link")) {
-      weeks_card.querySelector(".link").click();
+    while (find(`${week_card} .link`)) {
+      find(`${week_card} .link`).click();
       await wait(20);
     }
     check(countWeekRows() === week_count, `${countWeekRows()} weeks in the list`);
@@ -607,6 +642,8 @@ const screen_tests = {
       const add_text = language === "en" ? "+ Add" : "+ Juntar";
       check(findAll(".screen")[1].textContent.includes(add_text), "the plans did not change");
       check(document.documentElement.lang.startsWith(language), "the page did not change");
+      const version_text = `${language === "en" ? "Version" : "Versão"} ${app_version}`;
+      check(find(".app_version").textContent === version_text, "the version is wrong");
     }
   },
 
@@ -656,7 +693,7 @@ const screen_tests = {
 
   async "backup: shared, or downloaded when the phone cannot share it"() {
     await openSettings();
-    const export_button = find(".settings_card button.primary");
+    const export_button = find(".settings_card:has(input[type=file]) button.primary");
     let download_count = 0;
     const countDownload = () => (download_count += 1);
     const makeError = (name) => () => Promise.reject(new DOMException("test", name));
@@ -677,6 +714,96 @@ const screen_tests = {
         check(!find(".settings_card [role=status]"), `${case_name}: it shows an error`);
       }
     });
+  },
+
+  // Logs
+  async "logs: 100 fast taps and an error are in the file of today, and the button saves it"() {
+    await openWorkout();
+    const console_lines = [];
+    const log = (text) => text.includes(" workout: ") && console_lines.push(text);
+    await replaceWhile(console, { log }, async () => {
+      for (let count = 0; count < 100; count++) {
+        find(".set_row .round").click();
+        await wait(5);
+      }
+      await writeLog("test: end of the taps"); // after this line, all the others are saved
+    });
+    check(console_lines.length === 100, `${console_lines.length} lines in the console`);
+    window.dispatchEvent(new ErrorEvent("error", { error: new Error("test error") }));
+    await openSettings();
+    let shared_files = [];
+    const canShare = () => true;
+    const share = async ({ files }) => (shared_files = files);
+    await replaceWhile(navigator, { canShare, share }, async () => {
+      findAll(".settings_card button").at(-1).click();
+      await waitUntil(() => shared_files.length > 0, "nothing was shared");
+    });
+    const today_file = shared_files.at(-1);
+    check(today_file.name === `log-${getOldDate(0)}.txt`, `the file is ${today_file.name}`);
+    const event_lines = (await today_file.text()).match(/^\d.* (workout|app: error).*$/gm);
+    const last_lines = event_lines.slice(-101);
+    const countLines = (name) => last_lines.filter((line) => line.includes(name)).length;
+    check(countLines("workout: set saved") === 50, `${countLines("set saved")} sets saved`);
+    check(countLines("workout: set removed") === 50, `${countLines("set removed")} removed`);
+    check(last_lines.at(-1).includes("test error"), "the error is not there");
+  },
+
+  // Each place is read in the real file: that line must have the call to the one above
+  async "logs: the places in the code are the right ones, from the tap to the log"() {
+    const readLastEvent = async (name) => {
+      await writeLog("test: read");
+      const today_text = await (await readLogFiles()).at(-1).text();
+      return today_text.split(/\n(?=\d)/).findLast((event) => event.includes(` ${name} `));
+    };
+    const checkPlaces = async (name, first_call, expected_functions) => {
+      let expected_call = first_call;
+      const places = [...(await readLastEvent(name)).matchAll(/at (\w+) \((.+):(\d+)\)/g)];
+      const functions = places.map(([, function_name]) => function_name).join(" ");
+      check(functions === expected_functions, `${name}: ${functions}`);
+      for (const [, function_name, file, line] of places) {
+        const file_text = (await import(/* @vite-ignore */ `/${file}?raw`)).default;
+        const line_text = file_text.split("\n")[line - 1];
+        check(line_text.includes(expected_call), `${file}:${line} is "${line_text}"`);
+        expected_call = function_name;
+      }
+    };
+    await openWorkout();
+    const [weight_field] = findAll(".set_row input");
+    const console_warn = console.warn;
+    console.warn = () => {};
+    writeInField(weight_field, "6o");
+    await wait(20);
+    find(".set_row .round").click();
+    await checkPlaces("workout: set refused", "writeWarning(", "saveSet onDoneTap");
+    console.warn = console_warn;
+    writeInField(weight_field, "60");
+    await wait(20);
+    find(".set_row .round").click();
+    const tap_functions = "changeData saveWorkoutSet saveSet onDoneTap";
+    await checkPlaces("workout: set saved", "writeLog(", tap_functions);
+    findAll(".tab_bar button")[1].click();
+    await waitUntil(() => isTabInView(1), "the plans did not open");
+  },
+
+  async "logs: when they cannot be written, the app works and the button says so"() {
+    await writeLog("test: before");
+    const console_warn = console.warn;
+    console.warn = () => {};
+    const getDirectory = () => Promise.reject(new Error("no folder"));
+    try {
+      await replaceWhile(navigator.storage, { getDirectory }, async () => {
+        await openWorkout();
+        find(".set_row .round").click();
+        await waitUntil(() => getSets().length === 1, "the set was not saved");
+        await openSettings();
+        findAll(".settings_card button").at(-1).click();
+        await waitUntil(() => find(".settings_card [role=alert]"), "it does not say so");
+      });
+    } finally {
+      console.warn = console_warn;
+    }
+    const files = await readLogFiles();
+    check(files.length === 1, `${files.length} files`);
   },
 };
 
@@ -703,7 +830,7 @@ async function replaceWhile(target, new_functions, runTest) {
     Object.defineProperty(target, name, { value, configurable: true, writable: true });
   }
   try {
-    await runTest();
+    return await runTest();
   } finally {
     for (const name of Object.keys(new_functions)) {
       delete target[name];
@@ -712,19 +839,19 @@ async function replaceWhile(target, new_functions, runTest) {
   }
 }
 
-const getPlanMenu = () => find(".plan_choice select");
-const getDateField = () => find(".date_row input");
-
 function getOldDate(days_ago) {
   const date = new Date();
   date.setDate(date.getDate() - days_ago);
   return getDateKey(date);
 }
 
-const getExerciseMenu = () => findAll(".progress_card select")[0];
-const getMetricMenu = () => findAll(".progress_card select")[1];
-const getWeeksMenu = () => findAll(".progress_card select")[2];
-const getTiles = () => findAll(".stat_tiles div").map((tile) => tile.textContent);
+// The two cards of Progress, in any order
+const exercise_card = ".progress_card:has(.title_menu)";
+const week_card = ".progress_card:not(:has(.title_menu))";
+const getExerciseMenu = () => find(`${exercise_card} select`);
+const getMetricMenu = () => findAll(`${exercise_card} select`)[1];
+const getWeeksMenu = () => find(`${week_card} select`);
+const getTiles = (card) => findAll(`${card} .stat_tiles div`).map((tile) => tile.textContent);
 
 function makeSet(exercise_id, days_ago, weight, reps) {
   return { date: getOldDate(days_ago), exerciseId: exercise_id, set: 1, weight, reps };

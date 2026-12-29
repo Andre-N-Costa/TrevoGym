@@ -4,10 +4,10 @@
 //   getText("tab.plans")         -> "Plans"
 //   getText("some.key", "Squat") -> {0} in the text becomes "Squat"
 
-import { useAppData } from "./AppData.js";
+import { useAppData } from "../data/AppData.js";
 // "?raw" makes Vite give us the file as plain text
-import text_pt_file from "./texts/Text_pt.properties?raw";
-import text_en_file from "./texts/Text_en.properties?raw";
+import text_pt_file from "./Text_pt.properties?raw";
+import text_en_file from "./Text_en.properties?raw";
 
 const texts_by_language = {
   pt: readProperties(text_pt_file),

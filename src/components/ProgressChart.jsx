@@ -7,8 +7,8 @@
 //   date_key   the text for a date, when it is not only the date: "Week of {0}"
 
 import { Area, Bar, CartesianGrid, ComposedChart, Tooltip, XAxis, YAxis } from "recharts";
-import { formatNumber, getDateKey, getFullDateText, readDateKey } from "../TextFormat.js";
-import { getText } from "../TextProperties.js";
+import { formatNumber, getDateKey, getFullDateText, readDateKey } from "../texts/TextFormat.js";
+import { getText } from "../texts/TextProperties.js";
 
 const point_style = {
   fill: "var(--accent)",

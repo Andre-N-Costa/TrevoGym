@@ -1,13 +1,13 @@
 // ProgressScreen.jsx: the "Progress" screen. Charts and numbers of your workouts.
 //
-//   [ ExerciseProgress ]   one exercise: its chart, record and old workouts
 //   [ WeekProgress ]       this week, and a bar for each of the last weeks
+//   [ ExerciseProgress ]   one exercise: its chart, record and old workouts
 
 import ExerciseProgress from "../components/ExerciseProgress.jsx";
 import ScreenFrame from "../components/ScreenFrame.jsx";
 import WeekProgress from "../components/WeekProgress.jsx";
-import { useAppData } from "../AppData.js";
-import { getText } from "../TextProperties.js";
+import { useAppData } from "../data/AppData.js";
+import { getText } from "../texts/TextProperties.js";
 
 export default function ProgressScreen() {
   const workout_sets = useAppData((data) => data.workout_sets);

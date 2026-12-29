@@ -3,7 +3,7 @@
 // every time you come back to it.
 
 import { useEffect, useState } from "react";
-import { getDateKey } from "../TextFormat.js";
+import { getDateKey } from "../texts/TextFormat.js";
 
 export default function useToday() {
   const [today, setToday] = useState(() => getDateKey(new Date()));

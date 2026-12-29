@@ -1,0 +1,6 @@
+{
+  // extensions.json: VS Code offers to install these when you open the project.
+  "recommendations": [
+    "firefox-devtools.vscode-firefox-debug" // breakpoints in Firefox (launch.json)
+  ]
+}

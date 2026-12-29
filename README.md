@@ -15,17 +15,55 @@ First time only, in the terminal (downloads React and Vite into `node_modules/`)
 npm.cmd install
 ```
 
-Then, in VS Code, press **F5**. The app opens in Firefox.
+Install the VS Code extension **Debugger for Firefox** (once). Then press **F5**: the app
+opens in Firefox, and the breakpoints you put in VS Code work.
+
+It is a separate Firefox, with its own data. To bring yours, use **Settings > Backup**.
+
+For the accounts, copy `.env.example`, name the copy `.env.local` and write the address and
+the key of your Supabase project in it (see below). Without it, the app works, but only
+without an account.
 
 Without VS Code: `npm.cmd run dev`, then open http://localhost:5174/
+
+## The database (Supabase)
+
+Only once, in a new project of [Supabase](https://supabase.com/dashboard):
+
+1. **SQL Editor**: paste each of these files of `database/`, in this order, and press
+   **Run**: `Tables.sql`, `Functions.sql`, `Exercises.sql`.
+2. **Authentication > Sign In / Providers > Email**: turn off **Confirm email**. The email
+   service that comes with Supabase only sends to you, so your friends could not confirm.
+3. **Authentication > URL Configuration**: in **Site URL** write
+   `https://andre-n-costa.github.io/TrevoGym/`, and add that address and
+   `http://localhost:5174/` to **Redirect URLs**. The email to choose another password
+   comes back to these.
+4. **Connect**: copy the address and the publishable key to `.env.local`.
+
+When `Functions.sql` changes, run it again there **before** you publish.
+
+To see the data, write SQL in the **SQL Editor**. There are examples in
+`database/Queries.sql`. What you change there also changes in the phones.
+
+The email to choose another password only gets to your friends with an email service of your
+own: **Authentication > Emails > SMTP Settings**.
 
 ## Publish it (GitHub Pages)
 
 Only once: on GitHub, in the repository, **Settings > Pages > Source = GitHub Actions**.
 With a free account, the repository must be public.
 
-Then, every push to `main` tests, builds and publishes the app by itself (see the
-**Actions** tab). It opens at https://andre-n-costa.github.io/TrevoGym/
+Also only once, for the accounts: on GitHub, **Settings > Secrets and variables > Actions >
+New repository secret**, two times: `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY`, with the
+same values as in `.env.local`.
+
+Then, every time:
+
+1. Raise the number in `src/Version.js`.
+2. Commit and push to `main`. GitHub tests, builds and publishes the app by itself
+   (see the **Actions** tab). It opens at https://andre-n-costa.github.io/TrevoGym/
+
+The number is at the bottom of **Settings**, so you see which version the phone has.
 
 To try the finished app on your PC first: `npm.cmd run build`, then
 `npm.cmd run preview`.
@@ -44,11 +82,22 @@ data of the installed app apart. To move them, use **Settings > Backup** in the 
    **Install**.
 2. Open it from the new icon, once with internet. After that it works without it.
 
-To change from one phone to another, also between iPhone and Android, use
+To change from one phone to another, also between iPhone and Android, use an account or
 **Settings > Backup**. After a new version, open the app, close it and open it again.
+
+## Logs
+
+The app writes what happens in it, and every error, to one file per day, and keeps the
+last 7 days. To see them: **Settings > Logs > Save the logs**. The iPhone needs iOS 26
+or newer for this.
+
+On your PC, with F5, they also appear in the **Terminal** of VS Code as they happen. Below
+each event are the files and lines of the code that made it: Ctrl + click opens them.
 
 ## Exercises
 
-They come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
-(public domain) and are already in the project. To get a newer list:
-`npm.cmd run update-exercises`.
+They are in the database, and came from
+[free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain). To add or
+change one, use the examples at the end of `database/Queries.sql`, in the **SQL Editor**.
+The phones get it the next time the app is opened with internet. You do not have to publish
+the app again.

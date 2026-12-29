@@ -2,7 +2,7 @@
 // The active one is in the main colour.
 
 import Icon from "./Icon.jsx";
-import { getText } from "../TextProperties.js";
+import { getText } from "../texts/TextProperties.js";
 
 export default function TabBar({ tabs, active_tab_index, onTabTap }) {
   return (

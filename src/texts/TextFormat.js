@@ -14,7 +14,9 @@ export function getWeekDay(date) {
 // 0 -> "Monday". The browser knows the names in every language.
 export function getDayName(day) {
   const date = new Date(2024, 0, 1 + day); // 1 January 2024 was a Monday
-  const name = date.toLocaleDateString(getText("common.locale"), { weekday: "long" });
+  const name = date.toLocaleDateString(getText("common.locale"), {
+    weekday: "long",
+  });
   return name[0].toUpperCase() + name.slice(1);
 }
 
@@ -56,7 +58,9 @@ export function getDateText(date_key) {
 
 // 62.5 -> "62,5" in Portuguese
 export function formatNumber(number) {
-  return number.toLocaleString(getText("common.locale"), { useGrouping: false });
+  return number.toLocaleString(getText("common.locale"), {
+    useGrouping: false,
+  });
 }
 
 // "62,5" or "62.5" -> 62.5. An empty field, or a text that is no number, is NaN.
@@ -72,8 +76,11 @@ export function getSetsText(sets, is_timed) {
   return [...sets_by_weight]
     .map(([weight, same_sets]) => {
       const reps_text = same_sets.map((item) => item.reps).join(", ");
-      const count_text = is_timed ? getText("workout.seconds", reps_text) : reps_text;
-      if (weight > 0) return getText("workout.set", formatNumber(weight), count_text);
+      const count_text = is_timed
+        ? getText("workout.seconds", reps_text)
+        : reps_text;
+      if (weight > 0)
+        return getText("workout.set", formatNumber(weight), count_text);
       return is_timed ? count_text : getText("workout.reps", reps_text);
     })
     .join(" · ");

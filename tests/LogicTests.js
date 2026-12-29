@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { runnerImport } from "vite";
 
 // The browser storage, which does not exist here. The app saves in saved_texts.
@@ -18,7 +18,44 @@ const fake_storage = {
   setItem: (key, text) => saved_texts.set(key, text),
   removeItem: (key) => saved_texts.delete(key),
 };
-globalThis.window = { localStorage: fake_storage };
+
+// The folder of the logs, which does not exist here either: file name -> what it has
+const log_files = new Map();
+class FakeFileHandle {
+  constructor(name) {
+    this.name = name;
+  }
+  async getFile() {
+    return new File([log_files.get(this.name)], this.name);
+  }
+  // Like in the browser, the file only changes when it is closed
+  async createWritable() {
+    let content = log_files.get(this.name);
+    return {
+      write: async ({ position, data }) => {
+        content = Buffer.concat([content.subarray(0, position), Buffer.from(data)]);
+      },
+      close: async () => log_files.set(this.name, content),
+    };
+  }
+}
+const fake_folder = {
+  getDirectoryHandle: async () => fake_folder,
+  getFileHandle: async (name) => {
+    if (!log_files.has(name)) log_files.set(name, Buffer.alloc(0));
+    return new FakeFileHandle(name);
+  },
+  removeEntry: async (name) => log_files.delete(name),
+  keys: () => log_files.keys(),
+};
+Object.defineProperty(navigator, "storage", {
+  value: { getDirectory: async () => fake_folder },
+});
+globalThis.window = {
+  localStorage: fake_storage,
+  FileSystemFileHandle: FakeFileHandle,
+  addEventListener: () => {},
+};
 
 const { module: app } = await runnerImport("./tests/AppFiles.js");
 const { body_parts, exercise_synonyms, findExercises, getExercise, getText } = app;
@@ -293,6 +330,35 @@ test("own exercises: changed 200 times, the search has only the last name", () =
   assert.equal(getData().own_exercises.length, 1);
   assert.equal(getExercise("own_1").name, "Zebra199x");
   assert.equal(findExercises("", "").length, all_exercises.length + 1);
+});
+
+test("exercises: a new list from the database changes the search, and is saved", () => {
+  emptyApp();
+  app.saveOwnExercise(makeOwnExercise("own_1", "Zebra", "biceps"));
+  const first_list = app.useAppExercises.getState();
+  const new_exercise = { ...all_exercises[0], id: "New_One", name: "Quokka Press" };
+  const exercises = [
+    ...all_exercises.slice(2), // without the first two
+    { ...all_exercises[1], name: "Another Quokka", isDeleted: true },
+    new_exercise,
+  ];
+  try {
+    for (let count = 0; count < 20; count++) {
+      app.loadAppExercises({ version: "a", exercises });
+      assert.deepEqual(getNames(findExercises("quokka", "")), ["Quokka Press"]);
+      assert.equal(getExercise(all_exercises[0].id), undefined);
+      assert.equal(getExercise(all_exercises[1].id).name, "Another Quokka"); // old workouts
+      assert.equal(findExercises("", "").length, all_exercises.length); // with "Zebra"
+      app.loadAppExercises(first_list);
+      assert.equal(findExercises("quokka", "").length, 0);
+      assert.equal(findExercises("", "").length, all_exercises.length + 1);
+    }
+    app.loadAppExercises({ version: "b", exercises });
+    const saved_list = JSON.parse(saved_texts.get("trevogym-exercises")).state;
+    assert.deepEqual([saved_list.version, saved_list.exercises.length], ["b", exercises.length]);
+  } finally {
+    app.loadAppExercises(first_list);
+  }
 });
 
 test("own exercises: deleting takes it out of the search and of every day", () => {
@@ -613,6 +679,9 @@ function makeFullData() {
     date.setDate(date.getDate() + 2);
   }
   return {
+    account: null,
+    unsent_changes: {},
+    closed_account_id: null,
     plan_exercises: app.week_days.map((day) => ({ day, exerciseId: "own_1", sets: 3, reps: 10 })),
     own_exercises: [
       makeOwnExercise("own_1", 'Máquina "nova" <b> 💪', "chest"),
@@ -745,19 +814,26 @@ test("workout: changing an old date leaves all the others as they were", () => {
   assert.equal(last_sets[0].date, dates[99]);
 });
 
-test("workout: what was done on a date and is not in the plan is also shown, once", () => {
+test("workout: a date has its plan, and everything else that was done, once", () => {
   const workout_sets = [
-    makeSet("2026-12-28", 1, 60, 10),
     { ...makeSet("2026-12-28", 1, 0, 8), exerciseId: "Pullups" },
     { ...makeSet("2026-12-28", 2, 0, 7), exerciseId: "Pullups" },
+    makeSet("2026-12-28", 1, 60, 10),
     { ...makeSet("2026-12-28", 1, 0, 7), exerciseId: "no_such_id" },
     { ...makeSet("2026-12-27", 1, 0, 7), exerciseId: "Leg_Press" },
   ];
-  const day_exercises = [{ day: 0, exerciseId: "Barbell_Squat", sets: 3, reps: 10 }];
-  const getIds = (plan) =>
-    app.getOtherExercises(workout_sets, "2026-12-28", plan).map((item) => item.exerciseId);
-  assert.deepEqual(getIds(day_exercises), ["Pullups"]);
-  assert.deepEqual(getIds([]), ["Barbell_Squat", "Pullups"]);
+  const plan = [
+    { day: 0, exerciseId: "Barbell_Squat", sets: 3, reps: 10 },
+    { day: 1, exerciseId: "Plank", sets: 3, reps: 30 },
+  ];
+  const getExercises = (...choices) =>
+    app.getDateExercises(...choices).map((item) => `${item.exerciseId} ${item.sets}`);
+  // 2026-12-28 is a Monday (day 0)
+  const monday = "2026-12-28";
+  assert.deepEqual(getExercises(plan, workout_sets, monday), ["Barbell_Squat 3", "Pullups 0"]);
+  assert.deepEqual(getExercises([], workout_sets, monday), ["Pullups 0", "Barbell_Squat 0"]);
+  assert.deepEqual(getExercises(plan, workout_sets, "2026-12-29"), ["Plank 3"]);
+  assert.deepEqual(getExercises([], [], monday), []);
 });
 
 test("seconds: the right exercises, texts, metrics and volume", () => {
@@ -801,4 +877,342 @@ test("weeks: 4000 dates, each one in its own week, from Monday to Sunday", () =>
     assert.equal(app.getWeekDay(app.readDateKey(week_dates[0])), 0);
     date.setDate(date.getDate() + 1);
   }
+});
+
+// ---------- Logs ----------
+
+// Runs the test with an empty folder and a clock that it can change
+async function testLogs(runTest) {
+  await app.writeLog("test: before"); // after this line, the older ones are all saved
+  log_files.clear();
+  mock.timers.enable({ apis: ["Date"] });
+  try {
+    await runTest((date_text) => mock.timers.setTime(new Date(date_text).getTime()));
+  } finally {
+    mock.timers.reset();
+    log_files.clear();
+  }
+}
+// The lines of the events, without the places in the code below each one
+const readLines = (file_name) =>
+  log_files
+    .get(file_name)
+    .toString()
+    .split("\n")
+    .filter((line) => /^\d/.test(line));
+
+test("logs: 400 days, one file each, and only the ones of the last 7 days", () =>
+  testLogs(async (setTime) => {
+    const day_names = [];
+    for (let day = 0; day < 400; day++) {
+      const date = new Date(2026, 0, 1 + day, 12);
+      setTime(date);
+      day_names.push(`log-${app.getDateKey(date)}.txt`);
+      await app.writeLog("test: morning");
+      await app.writeLog("test: evening");
+      assert.deepEqual([...log_files.keys()].sort(), day_names.slice(-7));
+      assert.equal(readLines(day_names.at(-1)).length, 2);
+    }
+  }));
+
+test("logs: after days without opening the app, the old files are deleted", () =>
+  testLogs(async (setTime) => {
+    for (const day of ["01", "02", "03", "08"]) {
+      setTime(`2026-12-${day}T12:00`);
+      await app.writeLog("test: day");
+    }
+    const kept_names = ["log-2026-12-02.txt", "log-2026-12-03.txt", "log-2026-12-08.txt"];
+    assert.deepEqual([...log_files.keys()].sort(), kept_names);
+    setTime("2027-03-01T12:00");
+    await app.writeLog("test: day");
+    assert.deepEqual([...log_files.keys()], ["log-2027-03-01.txt"]);
+  }));
+
+test("logs: 3000 events at once around midnight, in order and in the right day", () =>
+  testLogs(async (setTime) => {
+    const writes = [];
+    for (let count = 0; count < 3000; count++) {
+      setTime(count < 1500 ? "2026-12-31T23:59:59" : "2027-01-01T00:00:00");
+      writes.push(app.writeLog("test: ação", { count }));
+    }
+    await Promise.all(writes);
+    const old_lines = readLines("log-2026-12-31.txt");
+    const new_lines = readLines("log-2027-01-01.txt");
+    assert.equal(old_lines[0], '23:59:59 INFO  test: ação {"count":0}');
+    assert.equal(new_lines[0], '00:00:00 INFO  test: ação {"count":1500}');
+    const counts = [...old_lines, ...new_lines].map((line) => Number(line.match(/\d+(?=}$)/)[0]));
+    assert.deepEqual(counts, Array.from({ length: 3000 }, (_, index) => index));
+  }));
+
+test("logs: every change of the data writes one line, with its name", () =>
+  testLogs(async (setTime) => {
+    setTime("2026-12-28T12:00");
+    const own_exercise = {
+      id: "own_1",
+      isOwn: true,
+      name: "Mine",
+      equipment: "machine",
+      primaryMuscles: ["chest"],
+      secondaryMuscles: [],
+    };
+    const new_set = { date: "2026-12-28", exerciseId: "own_1", set: 1, weight: 60, reps: 10 };
+    const plan_exercises = () => app.useAppData.getState().plan_exercises;
+    const changes = [
+      ["own exercise: saved", () => app.saveOwnExercise(own_exercise)],
+      ["plan: exercise added", () => app.addPlanExercise(0, "own_1")],
+      ["plan: exercise added", () => app.addPlanExercise(0, "Barbell_Squat")],
+      ["plan: exercise changed", () => app.changePlanExercise(0, "own_1", { sets: 4 })],
+      ["plan: exercises swapped", () => app.swapPlanExercises(...plan_exercises().slice(-2))],
+      ["plan: exercise removed", () => app.removePlanExercise(0, "Barbell_Squat")],
+      ["workout: set saved", () => app.saveWorkoutSet(new_set)],
+      ["workout: set saved", () => app.saveWorkoutSet({ ...new_set, weight: 62.5 })],
+      ["workout: set removed", () => app.removeWorkoutSet("2026-12-28", "own_1", 1)],
+      ["own exercise: deleted", () => app.deleteOwnExercise("own_1")],
+      ["settings: language", () => app.changeLanguage("pt")],
+      ["backup: loaded", () => app.loadBackup(app.readBackupText(app.makeBackupText()))],
+    ];
+    for (const [, change] of changes) await change();
+    await app.writeWarning("test: refused", { weight: "6o" });
+    await app.writeError("test: last", new Error("broken"));
+    const lines = readLines("log-2026-12-28.txt");
+    assert.equal(lines.length, changes.length + 2);
+    changes.forEach(([name], index) => assert.ok(lines[index].includes(` INFO  ${name} {`), lines[index]));
+    assert.ok(lines.at(-2).endsWith(' WARN  test: refused {"weight":"6o"}'), lines.at(-2));
+    assert.ok(lines.at(-1).endsWith(" ERROR test: last Error: broken"), lines.at(-1));
+  }));
+
+test("logs: when the folder fails, the app still works", () =>
+  testLogs(async (setTime) => {
+    setTime("2026-12-28T12:00");
+    const show_warning = mock.method(console, "warn", () => {});
+    const break_folder = mock.method(fake_folder, "getFileHandle", async () => {
+      throw new Error("no space");
+    });
+    app.addPlanExercise(6, "Barbell_Squat");
+    await app.writeLog("test: lost");
+    assert.ok(app.useAppData.getState().plan_exercises.some((item) => item.day === 6));
+    assert.ok(show_warning.mock.callCount() > 0);
+    break_folder.mock.restore();
+    await app.writeLog("test: works again");
+    show_warning.mock.restore();
+    assert.ok(readLines("log-2026-12-28.txt").at(-1).includes("works again"));
+    app.removePlanExercise(6, "Barbell_Squat");
+  }));
+
+// What each browser writes in error.stack, for a function called at line 3 and another
+// one at line 1 of a file of the published app, with React in the middle
+const app_file = "https://test.dev/TrevoGym/assets/index-abc.js";
+const library_file = "https://test.dev/TrevoGym/assets/libraries-abc.js";
+const stacks = {
+  Chrome: `Error: test
+    at saveSet (${app_file}:3:5)
+    at Object.run (${library_file}:9:99)
+    at ${app_file}:1:1`,
+  Safari: `saveSet@${app_file}:3:5\nrun@${library_file}:9:99\n@${app_file}:1:1`,
+  Firefox: `saveSet@${app_file}:3:5\nrun@${library_file}:9:99\n@${app_file}:1:1\n`,
+};
+// The source map: line 1 comes from App.jsx:1, and line 3 from AppData.js:8
+const source_map = {
+  version: 3,
+  names: [],
+  sources: ["../../src/App.jsx", "../../src/data/AppData.js"],
+  mappings: "AAAA;;ACOA",
+};
+
+test("code places: the same in Chrome, Safari and Firefox, and each file is read once", async () => {
+  const fake_fetch = mock.method(globalThis, "fetch", async (address) =>
+    String(address).endsWith(".map")
+      ? Response.json(source_map)
+      : // The text is also in the code itself, as in the published app
+        new Response('split("//# sourceMappingURL=")\n//# sourceMappingURL=index-abc.js.map\n'),
+  );
+  const all_places = await Promise.all(
+    Array.from({ length: 300 }, (_, index) => {
+      const stack = Object.values(stacks)[index % 3];
+      return app.getCodePlaces(Object.assign(new Error("test"), { stack }));
+    }),
+  );
+  fake_fetch.mock.restore();
+  for (const places of all_places) {
+    assert.deepEqual(places, ["saveSet (src/data/AppData.js:8)", "src/App.jsx:1"]);
+  }
+  assert.equal(fake_fetch.mock.callCount(), 2); // the file and its map
+});
+
+test("code places: without a source map, or without an error, the log is still written", () =>
+  testLogs(async (setTime) => {
+    setTime("2026-12-28T12:00");
+    const fake_fetch = mock.method(globalThis, "fetch", async () => {
+      throw new TypeError("no internet");
+    });
+    const stack = stacks.Safari.replaceAll("abc", "other");
+    const reasons = [Object.assign(new Error("broken"), { stack }), "a text", undefined, null, {}];
+    for (const reason of reasons) await app.writeError("test: error", reason);
+    fake_fetch.mock.restore();
+    const lines = readLines("log-2026-12-28.txt");
+    assert.equal(lines.length, reasons.length);
+    assert.ok(lines[1].endsWith("ERROR test: error a text"), lines[1]);
+    const full_text = log_files.get("log-2026-12-28.txt").toString();
+    assert.ok(full_text.includes("index-other.js:3:5"), "the stack of the browser is lost");
+  }));
+
+// ---------- Step 7: what goes to the account ----------
+
+// 5 years, 3 or 4 workouts a week, 20 sets each
+function makeOnlineTestData() {
+  const workout_sets = [];
+  for (let day = 0; day < 5 * 365; day += 2) {
+    const date = new Date(Date.UTC(2022, 0, 1 + day)).toISOString().slice(0, 10);
+    for (let set = 1; set <= 20; set++) {
+      workout_sets.push({ date, exerciseId: `Exercise.${set % 5}/[a]`, set, weight: 62.5, reps: 8 });
+    }
+  }
+  return {
+    plan_exercises: [
+      { day: 2, exerciseId: "B", sets: 3, reps: 8 },
+      { day: 0, exerciseId: "Z", sets: 3, reps: 8 },
+      { day: 0, exerciseId: "A", sets: 4, reps: 10 },
+    ],
+    own_exercises: [makeOwnExercise("own_1", "Pec deck", "chest")],
+    workout_sets,
+  };
+}
+
+const no_data = { plan_exercises: [], own_exercises: [], workout_sets: [] };
+const sortByText = (items) => items.map((item) => JSON.stringify(item)).sort();
+
+// Signed in, without internet: the changes wait in unsent_changes
+function testSignedIn(runTest) {
+  emptyApp();
+  app.useAppData.setState({ account: { id: "abc", email: "test@example.com" } });
+  try {
+    runTest(() => getData().unsent_changes);
+  } finally {
+    app.clearData();
+  }
+  assert.deepEqual(getData().unsent_changes, {});
+}
+
+test("online: 5 years become changes and come back the same", () => {
+  const data = makeOnlineTestData();
+  const changes = app.getChanges(no_data, data);
+  assert.equal(Object.keys(changes).length, data.workout_sets.length + 3);
+  const same_data = app.applyChanges(no_data, JSON.parse(JSON.stringify(changes)));
+  assert.deepEqual(sortByText(same_data.workout_sets), sortByText(data.workout_sets));
+  assert.deepEqual(same_data.own_exercises, data.own_exercises);
+  const monday = same_data.plan_exercises.filter((item) => item.day === 0);
+  assert.deepEqual(monday.map((item) => item.exerciseId), ["Z", "A"], "the order of the day");
+  assert.deepEqual(app.getChanges(data, data), {});
+  assert.deepEqual(app.applyChanges(data, app.getChanges(data, no_data)), no_data);
+});
+
+test("online: 300 random changes on top of the old data always give the new data", () => {
+  let data = makeOnlineTestData();
+  data = { ...data, workout_sets: data.workout_sets.slice(0, 100) };
+  const first_data = data;
+  let changes = {};
+  for (let count = 0; count < 300; count++) {
+    const number = (count * 7919) % 120; // the same in every run, but in no order
+    const workout_sets = data.workout_sets.filter((item, index) => index !== number);
+    const new_set = makeSet("2026-12-28", number, count, 8);
+    if (count % 3 > 0) {
+      workout_sets.push(new_set);
+    }
+    const unique_sets = [...new Map(workout_sets.map((item) =>
+      [`${item.date} ${item.exerciseId} ${item.set}`, item])).values()];
+    const plan_exercises = count % 5 === 0 ? data.plan_exercises.toReversed() : data.plan_exercises;
+    const new_data = { ...data, plan_exercises, workout_sets: unique_sets };
+    changes = { ...changes, ...app.getChanges(data, new_data) };
+    data = new_data;
+  }
+  const result = app.applyChanges(first_data, changes);
+  assert.deepEqual(sortByText(result.workout_sets), sortByText(data.workout_sets));
+  assert.deepEqual(app.getChanges(result, data), {});
+});
+
+test("online: signed in, each change waits to be sent, once for each item", () =>
+  testSignedIn((getUnsent) => {
+    for (let weight = 1; weight <= 200; weight++) {
+      app.saveWorkoutSet(makeSet("2026-12-28", 1, weight, 8));
+    }
+    assert.equal(Object.keys(getUnsent()).length, 1);
+    app.addPlanExercise(0, "Pullups");
+    app.addPlanExercise(0, "Barbell_Squat");
+    app.removeWorkoutSet("2026-12-28", makeSet("2026-12-28", 1, 1, 1).exerciseId, 1);
+    const [set_change, day_change] = Object.values(getUnsent());
+    assert.equal(set_change.is_removed, true);
+    assert.equal(day_change.item.exercises.length, 2); // the whole day
+    app.changeLanguage("en");
+    app.changeLanguage("pt");
+    assert.equal(Object.keys(getUnsent()).length, 2, "the language is not sent");
+  }));
+
+test("online: a change made while the others are being sent is not lost", () =>
+  testSignedIn((getUnsent) => {
+    app.saveWorkoutSet(makeSet("2026-12-28", 1, 60, 8));
+    app.saveWorkoutSet(makeSet("2026-12-28", 2, 60, 8));
+    const sent_changes = getUnsent();
+    app.saveWorkoutSet(makeSet("2026-12-28", 1, 65, 8));
+    app.confirmSent(sent_changes);
+    assert.deepEqual(Object.values(getUnsent()).map((change) => change.item.weight), [65]);
+    // The account still has the old weight: the one of the phone stays on top
+    app.loadOnlineData({ ...no_data, workout_sets: [makeSet("2026-12-28", 1, 60, 8)] });
+    assert.equal(getData().workout_sets[0].weight, 65);
+    // What another device removed goes away
+    app.confirmSent(getUnsent());
+    app.loadOnlineData(no_data);
+    assert.equal(getData().workout_sets.length, 0);
+  }));
+
+test("online: closed by itself, the changes still wait for the same account", () => {
+  testSignedIn((getUnsent) => {
+    app.saveWorkoutSet(makeSet("2026-12-28", 1, 60, 8));
+    app.closeAccount();
+    assert.deepEqual([getData().account, getData().closed_account_id], [null, "abc"]);
+    app.saveWorkoutSet(makeSet("2026-12-28", 2, 60, 8));
+    assert.equal(Object.keys(getUnsent()).length, 2);
+    app.clearData();
+    assert.equal(getData().closed_account_id, null);
+  });
+});
+
+test("online: the first time joins both, and the account wins in the same set", () => {
+  const phone_data = {
+    ...no_data,
+    plan_exercises: [{ day: 0, exerciseId: "A", sets: 3, reps: 8 }],
+    workout_sets: [makeSet("2026-12-28", 1, 60, 8), makeSet("2026-12-28", 2, 60, 8)],
+  };
+  const online_data = { ...no_data, workout_sets: [makeSet("2026-12-28", 2, 99, 8)] };
+  const unsent_changes = app.getMissingItems(online_data, phone_data);
+  assert.equal(Object.keys(unsent_changes).length, 2);
+  const joined_data = app.applyChanges(online_data, unsent_changes);
+  assert.deepEqual(joined_data.workout_sets.map((item) => item.weight).sort(), [60, 99]);
+  assert.equal(joined_data.plan_exercises.length, 1);
+});
+
+test("online: a backup loaded while signed in also takes out what it does not have", () =>
+  testSignedIn((getUnsent) => {
+    const backup = app.readBackupText(app.makeBackupText());
+    app.saveWorkoutSet(makeSet("2026-12-28", 1, 60, 8));
+    app.confirmSent(getUnsent());
+    app.loadBackup(backup);
+    assert.deepEqual(Object.values(getUnsent()).map((change) => change.is_removed), [true]);
+    assert.ok(getData().account, "the account closed");
+  }));
+
+test("online: the backup file has nothing of the account", () =>
+  testSignedIn(() => {
+    app.saveWorkoutSet(makeSet("2026-12-28", 1, 60, 8));
+    const backup_text = app.makeBackupText();
+    assert.ok(!backup_text.includes("example.com") && !backup_text.includes("unsent"));
+  }));
+
+test("online: an account of Firebase closes, and the data stays", async () => {
+  const state = { ...makeOnlineTestData(), account: { id: "old", email: "a@example.com" } };
+  saved_texts.set("trevogym-data", JSON.stringify({ state, version: 2 }));
+  await app.useAppData.persist.rehydrate();
+  assert.equal(getData().account, null);
+  assert.equal(getData().workout_sets.length, state.workout_sets.length);
+  assert.deepEqual(getData().plan_exercises, state.plan_exercises); // the days do not move again
+  emptyApp();
 });

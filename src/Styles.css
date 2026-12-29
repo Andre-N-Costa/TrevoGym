@@ -242,47 +242,6 @@ button.round.active { background: var(--accent); color: var(--text-on-accent); }
 .stepper button:disabled, .plan_actions button:disabled { opacity: 0.3; }
 
 /* ---------- "Workout" screen (WorkoutScreen.jsx) ---------- */
-/* The date, in the top bar: looks like a text, and a tap opens the calendar.
-   No height of its own: with one, the iPhone puts the date at the top of it. */
-.date_row { display: flex; align-items: center; gap: 14px; }
-.date_field { position: relative; display: flex; align-items: center; gap: 6px; }
-.date_field .icon { width: 18px; height: 18px; }
-.date_field input {
-  width: auto;
-  height: auto;
-  margin: 0;
-  padding: 5px 0;
-  border: none;
-  appearance: none;
-  background: none;
-  color: inherit;
-  font-size: 16px; /* less than this and the iPhone zooms in */
-}
-.date_field input::-webkit-date-and-time-value { margin: 0; text-align: left; }
-/* On a computer and on Android, the button of the calendar covers the whole field */
-.date_field input::-webkit-calendar-picker-indicator {
-  position: absolute;
-  inset: 0;
-  width: auto;
-  height: auto;
-  opacity: 0;
-}
-.date_row button.link { padding: 5px 0; color: inherit; text-decoration: underline; }
-
-.plan_choice { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 15px; }
-.plan_choice select {
-  width: auto;
-  height: 36px;
-  margin: 0;
-  padding: 0 4px;
-  border: none;
-  background: none;
-  color: var(--accent);
-  font-size: 16px;
-  font-weight: 600;
-}
-.other_day { margin: 0 0 12px; font-size: 14px; }
-
 /* One set: number, weight, reps, "✓" (SetRow.jsx) */
 .set_row {
   display: grid;
@@ -380,10 +339,11 @@ button.round.active { background: var(--accent); color: var(--text-on-accent); }
 /* ---------- "Settings" screen (SettingsScreen.jsx) ---------- */
 .settings_card select { margin: 0; }
 .settings_card p { font-size: 14px; }
+.app_version { margin: 0; text-align: center; font-size: 13px; }
 
 /* ---------- Your own exercises (OwnExerciseForm.jsx) ---------- */
-.own_exercise label { display: block; color: var(--muted); font-size: 14px; }
-.own_exercise input, .own_exercise select { margin: 4px 0 12px; }
+.own_exercise label, .account_form label { display: block; color: var(--muted); font-size: 14px; }
+.own_exercise input, .own_exercise select, .account_form input { margin: 4px 0 12px; }
 
 /* ---------- Exercise list (ExerciseList.jsx) ---------- */
 /* Stays at the top while the list scrolls below it. The negative numbers cancel

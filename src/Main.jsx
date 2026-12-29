@@ -3,10 +3,17 @@
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { startAccount } from "./online/Account.js";
+import { startExercises } from "./online/OnlineExercises.js";
 import App from "./App.jsx";
-import { useAppData } from "./AppData.js";
-import { getText } from "./TextProperties.js";
+import { useAppData } from "./data/AppData.js";
+import { startLog } from "./logs/Log.js";
+import { getText } from "./texts/TextProperties.js";
 import "./Styles.css";
+
+startLog(); // before anything is drawn, so an error there is also in the logs
+startAccount();
+startExercises();
 
 // <html lang="...">: tells the phone which language the page is in
 function setPageLanguage() {

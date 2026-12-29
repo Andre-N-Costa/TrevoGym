@@ -7,10 +7,12 @@
 //
 // To add, remove or reorder a tab, change only the "tabs" array below.
 
-import { useRef, useState } from "react";
-import { useAppData } from "./AppData.js";
+import { useEffect, useRef, useState } from "react";
+import { useAppData } from "./data/AppData.js";
+import { useAppExercises } from "./data/AppExercises.js";
 import SwipeScreens from "./components/SwipeScreens.jsx";
 import TabBar from "./components/TabBar.jsx";
+import { writeLog } from "./logs/Log.js";
 import FriendsScreen from "./screens/FriendsScreen.jsx";
 import PlansScreen from "./screens/PlansScreen.jsx";
 import ProgressScreen from "./screens/ProgressScreen.jsx";
@@ -55,7 +57,15 @@ export default function App() {
   // State: when it changes, React draws the app again by itself.
   const [active_tab_index, setActiveTabIndex] = useState(0); // 0 = first tab
   const language = useAppData((data) => data.language);
+  useAppExercises(); // draws every screen again when a new list comes
   const screens_ref = useRef(null); // the <main> that scrolls sideways
+
+  // For the logs: the tab where you stopped, not the ones that you only passed by
+  useEffect(() => {
+    const { title_key } = tabs[active_tab_index];
+    const timer = setTimeout(() => writeLog("app: in view", { title_key }), 500);
+    return () => clearTimeout(timer);
+  }, [active_tab_index]);
 
   // openTab("tab.plans") slides to that screen. On the way, SwipeScreens updates
   // the active tab.

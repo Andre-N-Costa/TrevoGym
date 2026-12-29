@@ -2,7 +2,7 @@
 // It never changes, saves or draws anything.
 
 import { getExercise } from "./ExerciseSearch.js";
-import { getDateKey, getWeekDay, readDateKey, week_days } from "./TextFormat.js";
+import { getDateKey, getWeekDay, readDateKey, week_days } from "../texts/TextFormat.js";
 
 // The exercises of one day of the plan, without the ones that a newer list of
 // exercises no longer has
@@ -12,15 +12,18 @@ export function getDayExercises(plan_exercises, day) {
   );
 }
 
-// What you did on a date and is not in day_exercises, like a plan without sets
-export function getOtherExercises(workout_sets, date, day_exercises) {
+// The exercises of a date: the ones in the plan of that day of the week, and then the
+// other ones that you did. These have 0 planned sets, so only the done ones are shown.
+export function getDateExercises(plan_exercises, workout_sets, date) {
+  const day_exercises = getDayExercises(plan_exercises, getWeekDay(readDateKey(date)));
   const day_ids = day_exercises.map((plan_exercise) => plan_exercise.exerciseId);
   const done_ids = workout_sets
     .filter((item) => item.date === date)
     .map((item) => item.exerciseId);
-  return [...new Set(done_ids)]
+  const other_exercises = [...new Set(done_ids)]
     .filter((id) => !day_ids.includes(id) && getExercise(id))
     .map((id) => ({ exerciseId: id, sets: 0, reps: 10 }));
+  return [...day_exercises, ...other_exercises];
 }
 
 // The 7 dates of the week of a date, from Monday to Sunday

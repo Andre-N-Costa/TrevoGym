@@ -8,8 +8,8 @@
 //
 // The button shows "+", or "✓" when the exercise is already chosen.
 
-import { getMuscleNames } from "../TextFormat.js";
-import { getText } from "../TextProperties.js";
+import { getMuscleNames } from "../texts/TextFormat.js";
+import { getText } from "../texts/TextProperties.js";
 
 export default function ExerciseRow({ exercise, is_chosen, onTap, onEdit }) {
   const { name, equipment, primaryMuscles, secondaryMuscles, isOwn } = exercise;

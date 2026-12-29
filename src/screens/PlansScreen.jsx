@@ -10,11 +10,11 @@ import DayPicker from "../components/DayPicker.jsx";
 import ExerciseList from "../components/ExerciseList.jsx";
 import PlanExerciseRow from "../components/PlanExerciseRow.jsx";
 import ScreenFrame from "../components/ScreenFrame.jsx";
-import { addPlanExercise, removePlanExercise, useAppData } from "../AppData.js";
-import { getDayExercises } from "../Calculations.js";
-import { getExercise } from "../ExerciseSearch.js";
-import { getDayName, getMuscleNames, getWeekDay } from "../TextFormat.js";
-import { getText } from "../TextProperties.js";
+import { addPlanExercise, removePlanExercise, useAppData } from "../data/AppData.js";
+import { getDayExercises } from "../data/Calculations.js";
+import { getExercise } from "../data/ExerciseSearch.js";
+import { getDayName, getMuscleNames, getWeekDay } from "../texts/TextFormat.js";
+import { getText } from "../texts/TextProperties.js";
 
 export default function PlansScreen() {
   const plan_exercises = useAppData((data) => data.plan_exercises);

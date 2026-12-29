@@ -4,8 +4,8 @@
 //   rows = [{ date: "2026-12-28", text: "60 kg × 10" }, ...], the oldest first
 
 import { useState } from "react";
-import { getFullDateText } from "../TextFormat.js";
-import { getText } from "../TextProperties.js";
+import { getFullDateText } from "../texts/TextFormat.js";
+import { getText } from "../texts/TextProperties.js";
 
 const page_size = 10;
 

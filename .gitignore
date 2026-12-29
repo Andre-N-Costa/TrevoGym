@@ -2,3 +2,5 @@
 node_modules/
 # Built app (npm run build recreates it)
 dist/
+# Your API key (.env.example shows how to make this file)
+.env.local

@@ -1,8 +1,11 @@
 {
   // launch.json: what the VS Code Run button (F5) does in this project.
   //
-  //   F5 -> starts the app server (Vite) -> Vite opens the app in Firefox
-  //   Stop (Shift+F5) -> stops the server (the Firefox tab stays open)
+  //   F5 -> starts the app server (Vite) -> server ready -> opens the app in Firefox,
+  //         with VS Code connected to it, so breakpoints work
+  //   Stop (Shift+F5) -> stops the server and closes that Firefox
+  //
+  // Needs the extension "Debugger for Firefox" (extensions.json).
   "version": "0.2.0",
   "configurations": [
     {
@@ -11,10 +14,28 @@
       "request": "launch",
       // The app server: the same program that "npm run dev" starts
       "program": "${workspaceFolder}/node_modules/vite/bin/vite.js",
-      "args": ["--open"], // open the app when the server is ready
-      "env": { "BROWSER": "firefox" }, // in this browser
       "cwd": "${workspaceFolder}",
-      "console": "integratedTerminal"
+      "console": "integratedTerminal",
+      // When Vite prints "ready in 200 ms", start the configuration below
+      "serverReadyAction": {
+        "pattern": "ready in",
+        "action": "startDebugging",
+        "name": "Firefox",
+        "killOnServerStop": true
+      }
+    },
+    {
+      "name": "Firefox",
+      "type": "firefox",
+      "request": "launch",
+      "url": "http://localhost:5174/",
+      // Where the code is, so breakpoints in VS Code work
+      "webRoot": "${workspaceFolder}",
+      // A Firefox only for this app, apart from yours. It keeps the test data:
+      // without these two lines, the app would be empty at each F5.
+      "profileDir": "${userHome}/.trevogym-firefox",
+      "keepProfileChanges": true,
+      "presentation": { "hidden": true } // only "Open the app" is in the menu
     }
   ]
 }

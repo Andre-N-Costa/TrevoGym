@@ -1,6 +1,6 @@
 // ExerciseSearch.js: finds exercises by name and by part of the body.
 // The search itself is done by MiniSearch (https://github.com/lucaong/minisearch).
-// It looks in the list (src/data/Exercises.json) and in the exercises you created
+// It looks in the exercises of the app (AppExercises.js) and in the ones you created
 // (AppData.js). It never changes or draws them.
 //
 // One exercise:
@@ -11,9 +11,10 @@
 // "Plank" also has isTimed: true. You hold the position, so it counts seconds.
 
 import MiniSearch from "minisearch";
-import all_exercises from "./data/Exercises.json";
+import first_exercises from "./Exercises.json";
 import { useAppData } from "./AppData.js";
-import { exercise_synonyms } from "./data/ExerciseSynonyms.js";
+import { useAppExercises } from "./AppExercises.js";
+import { exercise_synonyms } from "./ExerciseSynonyms.js";
 
 // The parts of the body, and the muscles of each one.
 // Their names on screen are the texts body_part.<name> and muscle.<name>.
@@ -29,9 +30,9 @@ export const body_parts = [
   },
 ];
 
-// ["body_only", "machine", ...], each one once
+// ["body_only", "machine", ...], each one once. A new type also needs its texts.
 export const equipment_types = [
-  ...new Set(all_exercises.map((exercise) => exercise.equipment)),
+  ...new Set(first_exercises.map((exercise) => exercise.equipment)),
 ];
 
 // ---------- MiniSearch settings ----------
@@ -39,7 +40,7 @@ export const equipment_types = [
 const exercise_search = new MiniSearch({
   fields: ["name", "synonyms", "whole_names"], // where it searches
   // what each result brings: everything
-  storeFields: [...Object.keys(all_exercises[0]), "isOwn", "isDeleted", "isTimed"],
+  storeFields: [...Object.keys(first_exercises[0]), "isOwn", "isDeleted", "isTimed"],
   extractField: (exercise, field) => {
     if (field === "synonyms") return getSynonyms(exercise.name).join(", ");
     if (field === "whole_names") return getWholeNames(exercise.name);
@@ -55,15 +56,22 @@ const exercise_search = new MiniSearch({
     bm25: { k: 1.2, b: 1, d: 0 }, // b: 1 = the shorter the name, the higher it is
   },
 });
-exercise_search.addAll(all_exercises);
-
-// Your exercises: put in the search now, and again every time they change
-useAppData.subscribe((data, old_data) => {
-  if (data.own_exercises === old_data.own_exercises) return;
-  exercise_search.discardAll(old_data.own_exercises.map((exercise) => exercise.id));
-  exercise_search.addAll(data.own_exercises);
-});
+exercise_search.addAll(useAppExercises.getState().exercises);
 exercise_search.addAll(useAppData.getState().own_exercises);
+
+// And again every time they change
+useAppExercises.subscribe((data, old_data) => {
+  changeSearch(data.exercises, old_data.exercises);
+});
+useAppData.subscribe((data, old_data) => {
+  changeSearch(data.own_exercises, old_data.own_exercises);
+});
+
+function changeSearch(exercises, old_exercises) {
+  if (exercises === old_exercises) return;
+  exercise_search.discardAll(old_exercises.map((exercise) => exercise.id));
+  exercise_search.addAll(exercises);
+}
 
 // "Butterfly" -> ["pec deck", "pectoral machine"]
 function getSynonyms(exercise_name) {

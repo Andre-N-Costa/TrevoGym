@@ -9,8 +9,8 @@
 //
 // The parent keeps the choice: "" (whole body), "arms" or "biceps".
 
-import { body_parts } from "../ExerciseSearch.js";
-import { getText } from "../TextProperties.js";
+import { body_parts } from "../data/ExerciseSearch.js";
+import { getText } from "../texts/TextProperties.js";
 
 export default function BodyPartSelect({ chosen_area, onAreaChange }) {
   return (

@@ -4,7 +4,7 @@
 //       Sets
 //    -   3   +
 
-import { getText } from "../TextProperties.js";
+import { getText } from "../texts/TextProperties.js";
 
 export default function NumberStepper({ label, value, step = 1, highest = 99, onChange }) {
   return (

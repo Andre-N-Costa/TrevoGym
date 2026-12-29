@@ -5,10 +5,10 @@
 //   onClose    called when it closes without saving, or after deleting
 
 import ScreenFrame from "./ScreenFrame.jsx";
-import { deleteOwnExercise, saveOwnExercise } from "../AppData.js";
-import { body_parts, equipment_types } from "../ExerciseSearch.js";
+import { deleteOwnExercise, saveOwnExercise } from "../data/AppData.js";
+import { body_parts, equipment_types } from "../data/ExerciseSearch.js";
 import useBackButton from "../hooks/UseBackButton.js";
-import { getText } from "../TextProperties.js";
+import { getText } from "../texts/TextProperties.js";
 
 const all_muscles = body_parts.flatMap((part) => part.muscles);
 

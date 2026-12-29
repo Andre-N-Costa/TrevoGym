@@ -49,6 +49,10 @@ jobs:
 
       - name: Build the app into dist/
         run: npm run build
+        env:
+          # GitHub > Settings > Secrets and variables > Actions > New repository secret
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_KEY }}
 
       # "Re-run jobs" keeps the package of the first try, and two packages with
       # the same name give an error. So the name has the number of the try.

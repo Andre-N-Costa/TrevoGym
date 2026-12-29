@@ -9,10 +9,10 @@ import { useState } from "react";
 import HistoryList from "./HistoryList.jsx";
 import ProgressChart from "./ProgressChart.jsx";
 import StatTiles from "./StatTiles.jsx";
-import { countWeeks, getWeeks } from "../Calculations.js";
+import { countWeeks, getWeeks } from "../data/Calculations.js";
 import useToday from "../hooks/UseToday.js";
-import { formatNumber } from "../TextFormat.js";
-import { getText } from "../TextProperties.js";
+import { formatNumber } from "../texts/TextFormat.js";
+import { getText } from "../texts/TextProperties.js";
 
 const last_weeks_count = 8;
 

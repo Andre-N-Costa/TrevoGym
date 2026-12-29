@@ -12,10 +12,10 @@
 
 import FoldRow from "./FoldRow.jsx";
 import NumberStepper from "./NumberStepper.jsx";
-import { changePlanExercise, removePlanExercise, swapPlanExercises } from "../AppData.js";
-import { getExercise } from "../ExerciseSearch.js";
-import { getCountName, getDayName, getMuscleNames } from "../TextFormat.js";
-import { getText } from "../TextProperties.js";
+import { changePlanExercise, removePlanExercise, swapPlanExercises } from "../data/AppData.js";
+import { getExercise } from "../data/ExerciseSearch.js";
+import { getCountName, getDayName, getMuscleNames } from "../texts/TextFormat.js";
+import { getText } from "../texts/TextProperties.js";
 
 export default function PlanExerciseRow({ plan_exercise, previous_exercise, next_exercise }) {
   const { day, exerciseId, sets, reps } = plan_exercise;

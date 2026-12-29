@@ -1,7 +1,7 @@
 // FriendsScreen.jsx: the "Friends" screen. Only a message, until its step is built.
 
 import ScreenFrame from "../components/ScreenFrame.jsx";
-import { getText } from "../TextProperties.js";
+import { getText } from "../texts/TextProperties.js";
 
 export default function FriendsScreen() {
   return (

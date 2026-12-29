@@ -10,11 +10,11 @@
 import { useState } from "react";
 import FoldRow from "./FoldRow.jsx";
 import SetRow from "./SetRow.jsx";
-import { useAppData } from "../AppData.js";
-import { getLastSets, getSetsOfDay, getSuggestedSet } from "../Calculations.js";
-import { getExercise } from "../ExerciseSearch.js";
-import { getDateText, getSetsText } from "../TextFormat.js";
-import { getText } from "../TextProperties.js";
+import { useAppData } from "../data/AppData.js";
+import { getLastSets, getSetsOfDay, getSuggestedSet } from "../data/Calculations.js";
+import { getExercise } from "../data/ExerciseSearch.js";
+import { getDateText, getSetsText } from "../texts/TextFormat.js";
+import { getText } from "../texts/TextProperties.js";
 
 export default function WorkoutExerciseCard({ plan_exercise, date, starts_open }) {
   const { exerciseId, sets, reps } = plan_exercise;

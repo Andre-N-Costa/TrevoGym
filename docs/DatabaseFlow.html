@@ -1,0 +1,140 @@
+<!doctype html>
+<!-- DatabaseFlow.html: how the app and the database talk, step by step, and which file and
+     function does each step. Open it in the browser. To change it, edit "flows" below. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TrevoGym: the app and the database</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --muted: light-dark(#555, #aaa);
+        --card: light-dark(#f2f2f2, #262626);
+        --app: light-dark(#2255cc, #66aaff);
+        --database: light-dark(#117744, #55cc88);
+        --other: light-dark(#8a5a00, #eebb55);
+      }
+      body { max-width: 640px; margin: 24px auto; padding: 0 16px; font: 15px/1.4 system-ui; }
+      h2 { margin: 32px 0 4px; font-size: 18px; }
+      .muted, code { color: var(--muted); font-size: 13px; }
+      .step { width: 80%; box-sizing: border-box; margin: 6px 0; padding: 8px 12px; }
+      .step { border-radius: 8px; background: var(--card); border-left: 4px solid var(--app); }
+      .step strong { display: block; color: var(--app); font-size: 12px; }
+      .step code { display: block; overflow-wrap: anywhere; }
+      .other { border-color: var(--other); }
+      .other strong { color: var(--other); }
+      .database { margin-left: 20%; border-left: 0; border-right: 4px solid var(--database); }
+      .database strong { color: var(--database); }
+      .data { margin: 6px 0; padding: 6px; border: 1px dashed; border-radius: 8px; }
+      .data { text-align: center; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <h1>The app and the database</h1>
+    <p class="muted">
+      On the left, the app (<code>src/</code>). On the right, the database
+      (<code>database/</code>, which runs in Supabase). Dashed: the data that goes from one to
+      the other.
+    </p>
+
+    <script>
+      // Each step is one of these:
+      //   ["app" or "other" or "database", what it does, file: functions, ...]
+      //   ["data", from and to, what goes]
+      const flows = [
+        {
+          title: "1. You mark a set as done",
+          text: "The phone changes at once. The database only gets what changed.",
+          steps: [
+            ["app", "You tap ✓", "SetRow.jsx: saveSet", "AppData.js: saveWorkoutSet"],
+            ["app", "Saves it in the phone, and in the list of what is to be sent (unsent_changes)",
+              "AppData.js: changeData", "DataChanges.js: getChanges"],
+            ["app", "Checks the session, and sends", "OnlineData.js: sendChanges, checkSession",
+              "SupabaseProject.js: callDatabase"],
+            ["data", "App → database", "only the change: date, exercise, set number, kg, reps"],
+            ["database", "Saves it in the table workout_sets, all or nothing",
+              "Functions.sql: save_my_data"],
+            ["data", "Database → app", "only the answer: saved, or an error"],
+            ["app", "Takes what was sent out of the list, and tells the other devices",
+              "AppData.js: confirmSent", "OnlineData.js: tellOtherDevices"],
+          ],
+        },
+        {
+          title: "2. Your other devices update",
+          text:
+            "The message has no data: each device gets it from the database. The same happens, " +
+            "without the message, when you open the app, come back to it, or the internet is back.",
+          steps: [
+            ["data", "Device → channel → other devices", 'only the word "changed"'],
+            ["other", "Hears it. If it has something to send, it sends that first",
+              "OnlineData.js: startSync (the channel), syncData"],
+            ["other", "Asks for the data", "OnlineData.js: receiveData"],
+            ["data", "App → database", "only the request, without data"],
+            ["database", "Puts together everything that is yours", "Functions.sql: get_my_data"],
+            ["data", "Database → app", "everything: plan, your own exercises and sets"],
+            ["other", "Replaces the data in the device, with what is still to be sent on top. " +
+              "The screens change", "AppData.js: loadOnlineData", "DataChanges.js: applyChanges"],
+          ],
+        },
+        {
+          title: "3. You sign in or create an account",
+          text: "Everything comes from the account. What you did without an account goes to it.",
+          steps: [
+            ["app", "You write your email and password", "AccountCard.jsx: SignInForm",
+              "Account.js: signIn or createAccount"],
+            ["data", "App → Supabase", "email and password"],
+            ["database", "Checks who you are. For a new account, adds the line in users",
+              "Supabase Auth", "Functions.sql: add_user"],
+            ["data", "Supabase → app", "the session, which goes with every request"],
+            ["app", "Asks for the data of the account, and checks if the device has more to join",
+              "Account.js: openAccount", "OnlineData.js: joinOnlineData",
+              "DataChanges.js: getMissingItems"],
+            ["data", "App → database → app", "get_my_data: everything that is yours"],
+            ["app", "Shows the data, opens the channel, and sends what is missing, as in 1",
+              "AppData.js: loadOnlineData", "OnlineData.js: startSync, syncData"],
+          ],
+        },
+        {
+          title: "4. A new exercise for everyone",
+          text: "With or without an account, and without publishing the app again.",
+          steps: [
+            ["database", "You add it with SQL to the table exercises", "Queries.sql"],
+            ["app", "The app opens, or you come back to it: asks if there is a new list",
+              "OnlineExercises.js: startExercises, updateExercises"],
+            ["data", "App → database", "the version of the list that the phone has"],
+            ["database", "Compares it with the version of its list",
+              "Functions.sql: get_exercises"],
+            ["data", "Database → app", "nothing if it is the same, or the whole new list"],
+            ["app", "Keeps the list in the phone, and puts it in the search",
+              "AppExercises.js: loadAppExercises", "ExerciseSearch.js: changeSearch"],
+          ],
+        },
+      ];
+      const names = { app: "APP", other: "OTHER DEVICE", database: "DATABASE" };
+
+      function add(parent, tag, text, class_name = "") {
+        const element = document.createElement(tag);
+        element.textContent = text;
+        element.className = class_name;
+        parent.append(element);
+        return element;
+      }
+
+      for (const { title, text, steps } of flows) {
+        add(document.body, "h2", title);
+        add(document.body, "div", text, "muted");
+        for (const [kind, what, ...details] of steps) {
+          if (kind === "data") {
+            add(document.body, "div", `${what}: ${details[0]}`, "data");
+            continue;
+          }
+          const step = add(document.body, "div", "", `step ${kind}`);
+          add(step, "strong", names[kind]);
+          add(step, "div", what);
+          details.forEach((detail) => add(step, "code", detail));
+        }
+      }
+    </script>
+  </body>
+</html>
