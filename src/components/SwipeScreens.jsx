@@ -2,12 +2,16 @@
 //
 // Every time the screens move, it tells App which tab is in view.
 // Another language (key) starts every screen again, so all the texts change.
-// Every screen gets onTabOpen("tab.plans"), to send you to another tab.
+// Every screen gets onTabOpen("tab.plans"), to send you to another tab, and is_in_view.
+// An error in one of them shows ErrorScreen.jsx in its place, and the others keep working.
 // The sliding and the stop on one whole screen are done by Styles.css (.screens).
 // Each one draws its own top bar (ScreenFrame.jsx).
 
+import ErrorScreen from "./ErrorScreen.jsx";
+
 export default function SwipeScreens({
   tabs,
+  active_tab_index,
   language,
   screens_ref,
   onTabInView,
@@ -24,9 +28,15 @@ export default function SwipeScreens({
 
   return (
     <main className="screens" ref={screens_ref} onScroll={onScreensScroll}>
-      {tabs.map((tab) => (
+      {tabs.map((tab, tab_index) => (
         <section className="screen" key={tab.title_key}>
-          <tab.Screen key={language} onTabOpen={onTabOpen} />
+          <ErrorScreen>
+            <tab.Screen
+              key={language}
+              is_in_view={tab_index === active_tab_index}
+              onTabOpen={onTabOpen}
+            />
+          </ErrorScreen>
         </section>
       ))}
     </main>

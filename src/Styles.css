@@ -341,9 +341,15 @@ button.round.active { background: var(--accent); color: var(--text-on-accent); }
 .settings_card p { font-size: 14px; }
 .app_version { margin: 0; text-align: center; font-size: 13px; }
 
+/* ---------- "Friends" screen (FriendsScreen.jsx) ---------- */
+.friend { gap: 18px; }
+.friend .row_main { font-size: 16px; overflow-wrap: anywhere; }
+.friend button { flex: none; }
+.friend .username { font-size: 22px; }
+
 /* ---------- Your own exercises (OwnExerciseForm.jsx) ---------- */
-.own_exercise label, .account_form label { display: block; color: var(--muted); font-size: 14px; }
-.own_exercise input, .own_exercise select, .account_form input { margin: 4px 0 12px; }
+.own_exercise label, .account_form label, .friend_form label { display: block; color: var(--muted); font-size: 14px; }
+.own_exercise input, .own_exercise select, .account_form input, .friend_form input { margin: 4px 0 12px; }
 
 /* ---------- Exercise list (ExerciseList.jsx) ---------- */
 /* Stays at the top while the list scrolls below it. The negative numbers cancel

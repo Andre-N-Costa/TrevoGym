@@ -82,6 +82,7 @@ export default function App() {
     <>
       <SwipeScreens
         tabs={tabs}
+        active_tab_index={active_tab_index}
         language={language}
         screens_ref={screens_ref}
         onTabInView={setActiveTabIndex}

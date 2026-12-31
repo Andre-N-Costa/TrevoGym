@@ -2,7 +2,7 @@
 -- Select one with the mouse and press Ctrl + Enter: only that one runs.
 
 -- All the accounts
-select * from users;
+select * from users; -- username is null while that person does not choose one
 
 -- The last sets of everybody, with names in place of ids
 select users.email, workout_sets.date, exercises.name, set_number, weight, reps
@@ -45,6 +45,13 @@ order by name;
 select users.email, exercises.*
 from exercises
 join users on users.id = owner_id;
+
+-- Who is a friend of whom, and the requests without an answer (is_accepted = false)
+select sender.email as sent_by, receiver.email as sent_to, is_accepted, friendships.created_at
+from friendships
+join users as sender on sender.id = from_id
+join users as receiver on receiver.id = to_id
+order by friendships.created_at desc;
 
 -- ---------- The exercises of the app ----------
 -- The phones get what you change here the next time the app is opened, with internet.

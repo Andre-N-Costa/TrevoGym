@@ -1,0 +1,74 @@
+# backup.yml: saves a copy of the database every day, because the free plan of Supabase
+# does not. How to turn it on, and how to use a copy: "Copies of the database", in README.md.
+#
+#   pg_dump -> backup.sql -> gpg locks it with your password -> Actions tab, for 7 days
+#
+# This repository is public, so other people can download the copy: without the password
+# they cannot open it. If you lose the password, you cannot either.
+#
+# GitHub turns this off after 60 days without a change in the repository, like
+# keep-awake.yml.
+
+name: Copy the database
+
+on:
+  schedule:
+    - cron: "40 3 * * *" # every day at 3:40 (UTC)
+  # Also adds a "Run workflow" button in the Actions tab
+  workflow_dispatch:
+
+permissions: {} # it does not need the code
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    env:
+      # GitHub > Settings > Secrets and variables > Actions > New repository secret
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+    steps:
+      # Without a password the copy would be open to everybody
+      - name: Check the secrets
+        run: |
+          : "${DATABASE_URL:?is missing in the secrets}"
+          : "${BACKUP_PASSWORD:?is missing in the secrets}"
+
+      # All the lines of all the tables, with the accounts. The tables themselves, the rules
+      # and the functions are not in it: they are the files of database/.
+      - name: Read the data
+        run: >
+          docker run --rm --env DATABASE_URL postgres:18 sh -c 'pg_dump "$DATABASE_URL"
+          --data-only --column-inserts --rows-per-insert=500
+          --table=auth.users --table=auth.identities --table="public.*"' > data.sql
+
+      # When you run it, the database goes back to what it was at the time of the copy: first
+      # it takes out everything, and then puts the lines of the copy. If something fails in
+      # the middle, nothing changes (begin ... commit).
+      #   replica    the triggers stay quiet, or add_user would make the lines of "users" again
+      #   sessions   whoever is not in the copy is signed out
+      #   grep       takes out two lines that only psql understands, not the SQL Editor
+      - name: Make a file that the SQL Editor can run
+        run: |
+          {
+            echo "begin;"
+            echo "set local session_replication_role = replica;"
+            echo "truncate public.users cascade; -- and every table with data of a person"
+            echo "delete from auth.identities;"
+            echo "delete from auth.users;"
+            grep -vE '^\\(un)?restrict ' data.sql
+            echo "set local session_replication_role = origin;"
+            echo "delete from auth.sessions where user_id not in (select id from auth.users);"
+            echo "commit;"
+            echo "reset all;"
+          } > backup.sql
+
+      - name: Lock it with the password
+        run: gpg --batch --symmetric --passphrase-fd 0 backup.sql <<< "$BACKUP_PASSWORD"
+
+      - name: Save it in the Actions tab
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-copy
+          path: backup.sql.gpg
+          retention-days: 7
+          if-no-files-found: error

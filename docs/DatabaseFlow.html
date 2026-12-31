@@ -110,6 +110,23 @@
               "AppExercises.js: loadAppExercises", "ExerciseSearch.js: changeSearch"],
           ],
         },
+        {
+          title: "5. A friend",
+          text: "It needs internet: the friends are not saved in the phone.",
+          steps: [
+            ["app", "You write the username of your friend", "FriendsScreen.jsx: onAdd",
+              "Friends.js: addFriend"],
+            ["data", "App → database", "the username"],
+            ["database", "Finds the account and saves the request",
+              "Friends.sql: add_friend, table friendships"],
+            ["other", "Your friend opens the Friends tab, which asks for the list",
+              "Friends.js: updateFriends", "Friends.sql: get_friends"],
+            ["other", "Your friend accepts", "Friends.js: acceptFriend"],
+            ["database", "Now you are friends: is_accepted = true", "Friends.sql: accept_friend"],
+            ["app", "You see it the next time you open the Friends tab",
+              "Friends.js: updateFriends"],
+          ],
+        },
       ];
       const names = { app: "APP", other: "OTHER DEVICE", database: "DATABASE" };
 

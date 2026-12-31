@@ -1,5 +1,6 @@
 -- Tables.sql: the tables of the database, and who can see and change what.
--- Run it once, in the SQL Editor of Supabase. Then Functions.sql and Exercises.sql.
+-- Run it once, in the SQL Editor of Supabase. Then Functions.sql, Exercises.sql
+-- and Friends.sql.
 --
 --   auth.users             made by Supabase: email and password of each account
 --      |

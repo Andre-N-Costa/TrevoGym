@@ -31,7 +31,7 @@ Without VS Code: `npm.cmd run dev`, then open http://localhost:5174/
 Only once, in a new project of [Supabase](https://supabase.com/dashboard):
 
 1. **SQL Editor**: paste each of these files of `database/`, in this order, and press
-   **Run**: `Tables.sql`, `Functions.sql`, `Exercises.sql`.
+   **Run**: `Tables.sql`, `Functions.sql`, `Exercises.sql`, `Friends.sql`.
 2. **Authentication > Sign In / Providers > Email**: turn off **Confirm email**. The email
    service that comes with Supabase only sends to you, so your friends could not confirm.
 3. **Authentication > URL Configuration**: in **Site URL** write
@@ -40,13 +40,67 @@ Only once, in a new project of [Supabase](https://supabase.com/dashboard):
    comes back to these.
 4. **Connect**: copy the address and the publishable key to `.env.local`.
 
-When `Functions.sql` changes, run it again there **before** you publish.
+When `Functions.sql` or `Friends.sql` change, run them again there **before** you publish.
 
 To see the data, write SQL in the **SQL Editor**. There are examples in
 `database/Queries.sql`. What you change there also changes in the phones.
 
-The email to choose another password only gets to your friends with an email service of your
-own: **Authentication > Emails > SMTP Settings**.
+### The email to choose another password
+
+The email service that comes with Supabase only sends to you. For your friends to get the
+email too, use a Gmail account, for free. Better a new one only for the app, because they
+see its address.
+
+1. In that Google account, turn on **2-Step Verification**, and then create an
+   [app password](https://myaccount.google.com/apppasswords): 16 letters, only for this.
+2. In Supabase, **Authentication > Emails > SMTP Settings**, turn on the custom SMTP:
+
+   | Field | What to write |
+   | --- | --- |
+   | Sender email, Username | the Gmail address, in both |
+   | Sender name | TrevoGym |
+   | Host, Port | `smtp.gmail.com`, `465` |
+   | Password | the 16 letters, without spaces |
+
+3. In **Emails > Templates > Reset password**, you can write it in Portuguese. Keep
+   `{{ .ConfirmationURL }}`, which is the link:
+
+   ```html
+   <h2>TrevoGym</h2>
+   <p>Pediste para escolher outra palavra-passe.</p>
+   <p><a href="{{ .ConfirmationURL }}">Escolher a palavra-passe</a></p>
+   <p>Se não foste tu, ignora este email.</p>
+   ```
+
+4. To try it: sign out of the app, write the email of another account and tap **I forgot my
+   password**.
+
+Supabase sends up to 30 of these an hour, and Gmail about 500 a day.
+
+### Copies of the database
+
+GitHub saves one every day, and keeps the last 7 (`.github/workflows/backup.yml`). It only starts when that file is
+in `main`, and needs two secrets, in **Settings > Secrets and variables > Actions**:
+
+- `DATABASE_URL`: in Supabase, **Connect > Direct > Session pooler**, with the password of the database
+  in place of `[YOUR-PASSWORD]`. If you do not have it, make another one in **Database >
+  Settings**, only with letters and numbers. The app does not use it.
+- `BACKUP_PASSWORD`: a long password that you invent. Keep it outside GitHub too, because
+  without it nobody can open the copies.
+
+To try it: **Actions > Copy the database > Run workflow**.
+
+To use a copy. The database goes back to that moment, so **everything newer is lost**:
+
+1. First press **Run workflow** again, to have a copy of how it is now.
+2. **Actions > Copy the database**, open the day you want, download `database-copy` and
+   extract it.
+3. In Git Bash, in that folder: `gpg --output backup.sql --decrypt backup.sql.gpg`
+4. Paste `backup.sql` in the **SQL Editor** and press **Run**. If something fails in the
+   middle, nothing changes. If it is too big for the editor, use `psql`.
+5. Delete `backup.sql`: it has the data of everybody.
+
+In a new Supabase project, first run the files of `database/`, as above.
 
 ## Publish it (GitHub Pages)
 

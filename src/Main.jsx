@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { startAccount } from "./online/Account.js";
 import { startExercises } from "./online/OnlineExercises.js";
 import App from "./App.jsx";
+import ErrorScreen from "./components/ErrorScreen.jsx";
 import { useAppData } from "./data/AppData.js";
 import { startLog } from "./logs/Log.js";
 import { getText } from "./texts/TextProperties.js";
@@ -27,6 +28,8 @@ const root_element = document.getElementById("root");
 createRoot(root_element).render(
   // StrictMode only adds extra checks while developing (npm run dev)
   <StrictMode>
-    <App />
+    <ErrorScreen>
+      <App />
+    </ErrorScreen>
   </StrictMode>,
 );

@@ -14,7 +14,9 @@ Update this file with every code change.
 | 5 | Progress: charts and stats | built |
 | 6 | Settings (language, backup, logs), publish, install on the iPhone and on Android, open without internet | built |
 | 7 | Accounts and online data | built |
-| 8 | Friends: share plans, see the progress of each other | next |
+| 8.1 | Friends: requests, accept, refuse, remove | built |
+| 8.2 | See the progress of a friend | next |
+| 8.3 | Share plans | |
 
 The exercises are in the database, and the app also comes with a first list of them, to
 work without internet. They came from
@@ -33,12 +35,13 @@ index.html
        ├─ imports Styles.css
        ├─ startLog(), startAccount(), startExercises()
        ├─ sets the language of the page (<html lang>)
-       └─ createRoot(#root).render(<App />)
+       └─ createRoot(#root).render(<ErrorScreen><App /></ErrorScreen>)
             └─ App.jsx  (state: active_tab_index = 0, the first tab)
                  ├─ <SwipeScreens>  5 <section> side by side, one per tab
                  │    └─ <WorkoutScreen>, <PlansScreen>, <ProgressScreen>,
-                 │       <FriendsScreen> (only a message, for now), <SettingsScreen>
-                 │         each one inside a <ScreenFrame>: its top bar, and what scrolls
+                 │       <FriendsScreen>, <SettingsScreen>
+                 │         each one inside an <ErrorScreen>, which only appears if it fails,
+                 │         and with a <ScreenFrame>: its top bar, and what scrolls
                  └─ <TabBar>        5 buttons, each with its <Icon>
 ```
 
@@ -73,7 +76,8 @@ The screens and the tab bar are drawn from it, so they always match.
 - Add a tab: add an item. Its name goes in both `.properties` files,
   and its drawing in `src/components/Icon.jsx`.
 
-Every screen gets `onTabOpen`, to send you to another tab: `onTabOpen("tab.plans")`.
+Every screen gets `onTabOpen`, to send you to another tab: `onTabOpen("tab.plans")`, and
+`is_in_view`, which is true in the one you are seeing.
 
 ## Plans
 
@@ -307,7 +311,9 @@ database.
 ```
 auth.users                 made by Supabase: email and password (encoded)
    │ 1:1
-users                      id, email, created_at
+users                      id, email, created_at, username
+   │
+   ├──< friendships        from_id, to_id (both are users), is_accepted, created_at
    │
    ├──< exercises          id, owner_id, code, name, equipment, primary_muscles,
    │       ▲  ▲            secondary_muscles, is_timed, is_deleted
@@ -324,6 +330,7 @@ users                      id, email, created_at
 | `Tables.sql` | The tables, and who can see each line | Once |
 | `Functions.sql` | What the app asks for: `get_exercises`, `get_my_data`, `save_my_data`, `delete_my_account` | Once, and when it changes |
 | `Exercises.sql` | The first exercises of the app | Once |
+| `Friends.sql` | The table of friends and what the app asks about them | Once, and when it changes |
 | `Queries.sql` | Examples of queries, and how to add or change an exercise of the app | When you want |
 
 - **`exercises`** has the ones of the app (`owner_id` is null) and the ones that each person
@@ -344,6 +351,54 @@ When you add something to the data, add it to `Tables.sql`, to the two functions
 
 `.github/workflows/keep-awake.yml` reads one exercise three times a day, because Supabase
 pauses a free project after a week almost without use.
+
+### Copies of the database
+
+The free plan of Supabase has no copies, so `.github/workflows/backup.yml` makes one a day:
+
+```
+pg_dump reads auth.users, auth.identities (the accounts) and all of public
+  -> backup.sql: takes out everything, and puts the lines of the copy
+  -> gpg locks it with BACKUP_PASSWORD -> backup.sql.gpg, 7 days in the Actions tab
+```
+
+Running it in the SQL Editor puts the database back as it was at that time: what was deleted
+or changed after it comes back, and what is newer is lost. The tables, the rules and the
+functions are not in it, because they are in `database/`. To turn it on and to use a copy,
+see the README.
+
+## Friends
+
+You need an account and internet. The friends are not saved in the phone.
+
+```
+Ana writes the username of Bruno, which he chose in his "Friends" tab
+  FriendsScreen -> addFriend (Friends.js) -> add_friend (database/Friends.sql)
+    -> friendships: from_id = Ana, to_id = Bruno, is_accepted = false
+Bruno opens the "Friends" tab
+  is_in_view -> updateFriends -> get_friends -> "Requests: Ana"
+Bruno accepts
+  acceptFriend -> accept_friend -> is_accepted = true
+    -> Ana sees it the next time she opens "Friends"
+```
+
+- There is only one line for each two people. If both send a request, they are friends.
+- Only the one who received the request can accept it. Removing works for both sides.
+- Nobody can read `friendships` directly: the functions only touch the lines of who asks.
+- **Username:** each person chooses one in the "Friends" tab, and can change it. Without one
+  you cannot send requests, and nobody can find you. "Trevo" and "trevo" are the same name.
+  The rules (3 to 20 letters, numbers, `_` or `.`, and only one person with each) are in the
+  table, so the database says if a name is `taken` or `invalid`.
+- Your friends see your username, never your email.
+- The email is not confirmed by Supabase ("Confirm email" is off), so somebody can create an
+  account with the email of another person. Accept only who you know.
+
+## When a screen fails
+
+An error while React draws a screen would leave the whole app blank. `ErrorScreen.jsx` is
+around each screen and around the app: it writes the error in the logs and shows "Start
+again", which opens the app again. The data is already saved in the phone. The errors of a
+tap do not need it: the screen stays, and they go to the logs (`startLog`).
 
 ## Logs
 
@@ -577,6 +632,7 @@ A new file goes in the folder of its subject. Only what starts the app stays in 
 | `package-lock.json` | Exact version of each package; npm writes it, never edit it |
 | `vite.config.js` | Vite settings: React, the port (5174), the installable app and the source maps |
 | `.github/workflows/deploy.yml` | Tests, builds and publishes the app at every push to `main` |
+| `.github/workflows/backup.yml` | Saves a locked copy of the database every day |
 | `.github/workflows/keep-awake.yml` | Reads the database three times a day, so Supabase does not pause it |
 | `docs/DatabaseFlow.html` | How the app and the database talk, step by step |
 | `database/` | The tables, rules and functions of the database (see "Database") |
@@ -596,6 +652,7 @@ A new file goes in the folder of its subject. Only what starts the app stays in 
 | `src/online/OnlineExercises.js` | Gets that list from the database when it changes |
 | `src/data/ExerciseSynonyms.js` | Other names for the exercises; made to be edited by hand |
 | `src/data/ExerciseSearch.js` | `findExercises`, `body_parts` and the MiniSearch settings; only reads the list |
+| `src/components/ErrorScreen.jsx` | In place of a screen that gave an error: a message and "Start again" |
 | `src/components/ExerciseList.jsx` | Search, filter and list; keeps `search_text`, `chosen_area`, `shown_count`, `form_exercise` |
 | `src/components/BodyPartSelect.jsx` | Menu of parts of the body and muscles; the parent keeps the choice |
 | `src/components/ExerciseRow.jsx` | One exercise: name, muscles and equipment |
@@ -619,7 +676,8 @@ A new file goes in the folder of its subject. Only what starts the app stays in 
 | `src/components/ProgressChart.jsx` | A line or bar chart over time; the only file that uses Recharts |
 | `src/components/HistoryList.jsx` | Dates and their texts, the newest first; keeps `shown_count` |
 | `src/components/StatTiles.jsx` | Numbers side by side, with their names |
-| `src/screens/FriendsScreen.jsx` | "Friends": only a message, until step 8 |
+| `src/screens/FriendsScreen.jsx` | "Friends": requests, and the list of friends |
+| `src/online/Friends.js` | Asks the database for your friends, and changes them |
 | `src/screens/SettingsScreen.jsx` | "Settings": language, backup and logs |
 | `src/screens/PlansScreen.jsx` | "Plans": keeps `chosen_day` and `is_adding` |
 | `src/components/DayPicker.jsx` | The 7 days, with or without dates; a dot in the ones with exercises |
