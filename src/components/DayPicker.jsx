@@ -2,13 +2,21 @@
 // A dot shows the days that already have exercises. The parent keeps the choice.
 //
 //   week_dates   the 7 dates of one week, to show their numbers (optional)
+//   friend_plan  the plan of a friend, for the dots, in place of yours (optional)
 //   last_date    the days after this one cannot be chosen (only with week_dates)
 
 import { useAppData } from "../data/AppData.js";
 import { getDayName, getFullDateText, week_days } from "../texts/TextFormat.js";
 
-export default function DayPicker({ chosen_day, onDayTap, week_dates, last_date }) {
-  const plan_exercises = useAppData((data) => data.plan_exercises);
+export default function DayPicker({
+  chosen_day,
+  onDayTap,
+  week_dates,
+  friend_plan,
+  last_date,
+}) {
+  const my_plan = useAppData((data) => data.plan_exercises);
+  const plan_exercises = friend_plan ?? my_plan;
 
   return (
     <div className="day_picker">

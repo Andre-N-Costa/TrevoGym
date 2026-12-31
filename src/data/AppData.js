@@ -43,7 +43,7 @@ const empty_data = {
 
 // The name of your data in the browser, and the version of its shape
 const data_name = "trevogym-data";
-export const data_version = 3;
+const data_version = 3;
 
 export const useAppData = create(
   persist(() => empty_data, {
@@ -99,19 +99,6 @@ function changeData(event_name, details, changes) {
 
 export function changeLanguage(language) {
   changeData("settings: language", { language }, { language });
-}
-
-// Replaces your plan, exercises and workouts with a backup ({ version, state }, already
-// checked by Backup.js). One from an older version is updated.
-export function loadBackup({ version, state }) {
-  const new_state = version < data_version ? updateOldData(state, version) : state;
-  const { plan_exercises, own_exercises, workout_sets } = new_state;
-  const details = {
-    plan_exercises: plan_exercises.length,
-    own_exercises: own_exercises.length,
-    workout_sets: workout_sets.length,
-  };
-  changeData("backup: loaded", details, { plan_exercises, own_exercises, workout_sets });
 }
 
 // ---------- Account (Account.js, OnlineData.js) ----------
@@ -195,6 +182,29 @@ export function swapPlanExercises(first_exercise, second_exercise) {
       return plan_exercise;
     }),
   }));
+}
+
+// Days of the plan of a friend, in place of yours. The exercises that the friend created and
+// are in them come too, but if you already have one (from another copy), yours stays.
+//   days            [0] = only Monday
+//   new_exercises   the exercises of the plan of the friend in those days
+export function copyPlanDays(days, new_exercises, friend_exercises) {
+  const details = { days, exercises: new_exercises.length };
+  changeData("plan: copied from a friend", details, (data) => {
+    const isMissing = ({ id }) =>
+      new_exercises.some((item) => item.exerciseId === id) &&
+      !data.own_exercises.some((exercise) => exercise.id === id && !exercise.isDeleted);
+    return {
+      plan_exercises: [
+        ...data.plan_exercises.filter((item) => !days.includes(item.day)),
+        ...new_exercises,
+      ],
+      own_exercises: [
+        ...data.own_exercises.filter((exercise) => !isMissing(exercise)),
+        ...friend_exercises.filter(isMissing),
+      ],
+    };
+  });
 }
 
 // ---------- Your own exercises ----------

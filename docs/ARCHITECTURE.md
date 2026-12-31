@@ -1,6 +1,6 @@
 # TrevoGym: how the code connects
 
-Built until step 7 (accounts and online data).
+Built until step 8.3 (share plans).
 Update this file with every code change.
 
 ## Steps
@@ -12,11 +12,11 @@ Update this file with every code change.
 | 3 | Plans: a weekly plan, with exercises picked from the list, and your own exercises | built |
 | 4 | Workout: sets, reps and weights of today or of an older day of this week, from the plan | built |
 | 5 | Progress: charts and stats | built |
-| 6 | Settings (language, backup, logs), publish, install on the iPhone and on Android, open without internet | built |
+| 6 | Settings (language, logs), publish, install on the iPhone and on Android, open without internet | built |
 | 7 | Accounts and online data | built |
 | 8.1 | Friends: requests, accept, refuse, remove | built |
-| 8.2 | See the progress of a friend | next |
-| 8.3 | Share plans | |
+| 8.2 | See the progress of a friend | built |
+| 8.3 | Share plans: see the one of a friend, and copy a day or the week | built |
 
 The exercises are in the database, and the app also comes with a first list of them, to
 work without internet. They came from
@@ -155,7 +155,6 @@ item there and its text `progress.<name>` in both languages.
 <SettingsScreen>
   ├─ AccountCard     sign in, create, sign out, delete (Account.js)
   ├─ LanguageCard    changeLanguage("en") -> AppData.js
-  ├─ BackupCard      exportBackup / readBackupText (Backup.js), loadBackup (AppData.js)
   ├─ LogCard         readLogFiles (Log.js) -> saveFiles (FileShare.js)
   └─ "Version 1.0"   app_version (Version.js), the only place with this number
 ```
@@ -163,11 +162,6 @@ item there and its text `progress.<name>` in both languages.
 The language is saved in `AppData.js`, and `getText` reads it from there. When it
 changes, `SwipeScreens` starts every screen again (`key={language}`), so all the texts
 are written again. The menu is made from the `languages` array, in `TextProperties.js`.
-
-A backup is a file with your plan, exercises and workouts. Before it takes the place of
-your data, [Valibot](https://valibot.dev) compares it with `backup_shape`,
-in `Backup.js`: a wrong file is refused and your data does not change. When you add
-something to the data, add it there too.
 
 ## Install and open without internet
 
@@ -200,7 +194,7 @@ It is the same app and the same code. Only this is different:
 | Name and icon | `index.html` | the manifest, in `vite.config.js` |
 | Installed app | also draws behind the clock (`100lvh`) | starts below the clock (`100dvh`) |
 | Back button | there is none | closes the list or the form (`UseBackButton.js`) |
-| Export the backup | share sheet | a download, if it cannot share the file |
+| Save the logs | share sheet | a download, if it cannot share the file |
 | Safari or Chrome, and the installed app | each one has its data | the same data |
 
 A new component that opens on top of a screen needs `useBackButton(onClose)`.
@@ -240,7 +234,7 @@ tap + in the sets
 | `workout_sets` | `{ date: "2026-12-28", exerciseId: "Barbell_Squat", set: 1, weight: 62.5, reps: 10 }` (kg) |
 
 In the exercises with `isTimed: true` (you hold the position: plank, dead hang), `reps`
-has the seconds. So the plan, the workouts and the backup have only one shape.
+has the seconds. So the plan and the workouts have only one shape.
 
 `version` in `AppData.js`: when the shape of the data changes, raise it and change
 `updateOldData`, so the plans already saved keep working. Version 2 made Monday the
@@ -296,7 +290,7 @@ What happens:
   the data stays in the phone, with `closed_account_id`. Sign in to the same account, and
   what was not sent goes. With another account, it leaves the phone.
 - **Delete the account:** the data leaves the database and the app. Your other
-  devices do the same when they next ask for the data. Only a backup file keeps it.
+  devices do the same when they next ask for the data.
 - **Forgotten password:** the link of the email opens the app with `#type=recovery` in the
   address, and `AccountCard` shows only the form for the new one.
 
@@ -328,7 +322,7 @@ users                      id, email, created_at, username
 | File, in `database/` | What it has | When to run it, in the SQL Editor |
 | --- | --- | --- |
 | `Tables.sql` | The tables, and who can see each line | Once |
-| `Functions.sql` | What the app asks for: `get_exercises`, `get_my_data`, `save_my_data`, `delete_my_account` | Once, and when it changes |
+| `Functions.sql` | What the app asks for: `get_exercises`, `get_my_data`, `get_data_of`, `save_my_data`, `delete_my_account` | Once, and when it changes |
 | `Exercises.sql` | The first exercises of the app | Once |
 | `Friends.sql` | The table of friends and what the app asks about them | Once, and when it changes |
 | `Queries.sql` | Examples of queries, and how to add or change an exercise of the app | When you want |
@@ -346,8 +340,8 @@ users                      id, email, created_at, username
 The phone also has a copy of the exercises of the app, because the search has to work
 without internet and without an account. See "Exercises".
 
-When you add something to the data, add it to `Tables.sql`, to the two functions and to
-`DataChanges.js`.
+When you add something to the data, add it to `Tables.sql`, to `get_data_of`, to
+`save_my_data` and to `DataChanges.js`.
 
 `.github/workflows/keep-awake.yml` reads one exercise three times a day, because Supabase
 pauses a free project after a week almost without use.
@@ -380,6 +374,14 @@ Bruno opens the "Friends" tab
 Bruno accepts
   acceptFriend -> accept_friend -> is_accepted = true
     -> Ana sees it the next time she opens "Friends"
+Ana taps the name of Bruno
+  Friends: open_id = Bruno -> FriendProgress, in place of the list
+    -> getFriendData -> get_friend_data -> are they friends? -> get_data_of(Bruno)
+    -> getWeeks (the chart) and getHighlights (the 3 exercises that went up the most)
+Ana taps "See the plan", and then "Copy Monday to my plan"
+  FriendPlan: getDayExercises(friend_plan, day, friend_exercises)
+    -> copyPlanDays (AppData.js) -> her plan, and the exercises that Bruno created
+    -> unsent_changes, like any other change -> her account
 ```
 
 - There is only one line for each two people. If both send a request, they are friends.
@@ -389,7 +391,16 @@ Bruno accepts
   you cannot send requests, and nobody can find you. "Trevo" and "trevo" are the same name.
   The rules (3 to 20 letters, numbers, `_` or `.`, and only one person with each) are in the
   table, so the database says if a name is `taken` or `invalid`.
-- Your friends see your username, never your email.
+- Your friends see your username, your workouts, your plan and the exercises you created.
+  Never your email.
+- **The progress of a friend** is only to see, and it is asked again every time you open it.
+  It never goes to `AppData.js` or to the phone, so it cannot mix with yours. If you stop
+  being friends while it is open, it closes. It also closes when you go to another tab.
+- **Exercises that a friend created** are not in your app. So they go along with the
+  workouts, as `friend_exercises`, and `getExercise` looks there first.
+- **Copying a plan** takes the place of what you had in those days, so it asks first. It is a
+  copy: what the friend changes later does not change yours. The exercises that the friend
+  created become yours, with the same id, so copying again does not repeat them.
 - The email is not confirmed by Supabase ("Confirm email" is off), so somebody can create an
   account with the email of another person. Accept only who you know.
 
@@ -424,8 +435,8 @@ place opens that line. In a file that came from a phone, look at the version in 
 
 | Level | Function | Events |
 | --- | --- | --- |
-| `INFO` | `writeLog` | Every change of the data (`changeData`, in `AppData.js`); backup made or loaded; app opened, left and opened again; the tab where you stopped |
-| `WARN` | `writeWarning` | What the app refused: a wrong number in a set, a wrong backup file; files that the phone cannot share |
+| `INFO` | `writeLog` | Every change of the data (`changeData`, in `AppData.js`); app opened, left and opened again; the tab where you stopped |
+| `WARN` | `writeWarning` | What the app refused: a wrong number in a set; files that the phone cannot share |
 | `ERROR` | `writeError` | Every error that no other part of the code takes care of (`startLog`); data that could not be read; files that could not be made |
 
 To add an event, call `writeLog("area: what happened", { details })`; the places are added
@@ -578,10 +589,6 @@ choose "English" in Settings
 tap "Save the logs" in Settings
   LogCard: readLogFiles() -> a copy of each file -> saveFiles(files) -> share sheet or downloads
 
-tap "Load a copy"
-  BackupCard: the file menu -> readBackupText(text) -> wrong? a warning, and stop
-    -> confirm -> loadBackup(backup) -> saved -> opened again, updated if it is old
-
 type a name while a body part is chosen
   ExerciseList: hidden_count = found in the whole body - found in that part
     -> more than 0: the button "9 more in the whole body" appears
@@ -659,13 +666,13 @@ A new file goes in the folder of its subject. Only what starts the app stays in 
 | `src/data/AppData.js` | Your data: the only file that changes it; saved by Zustand |
 | `src/online/Account.js`, `src/online/OnlineData.js`, `src/online/SupabaseProject.js`, `src/data/DataChanges.js` | The account and the online data (see "Account") |
 | `src/components/AccountCard.jsx` | The "Account" part of Settings |
-| `src/data/Backup.js` | Your data to a file and back; `backup_shape` says what a good file has |
 | `src/logs/Log.js` | `writeLog`, `writeWarning` and `writeError`: what happens in the app, in one file per day; keeps 7 days |
 | `src/logs/CodePlace.js` | `getCodePlaces`: from an error to the files and lines of your code; used by the logs |
-| `src/data/FileShare.js` | `saveFiles`: files to the share sheet or to the downloads; used by the backup and the logs |
+| `src/data/FileShare.js` | `saveFiles`: files to the share sheet or to the downloads; used by the logs |
 | `src/texts/TextFormat.js` | Values turned into text: names of days and muscles, dates, numbers; also reads the numbers you type |
 | `src/data/Calculations.js` | Exercises of a day of the plan, sets of a date and of the last time, suggested set, weeks, `progress_metrics`; only reads the data |
 | `src/hooks/UseBackButton.js` | The back button of Android closes what is open |
+| `src/hooks/UseDatabaseAction.js` | Runs something in the database, and says what to show meanwhile and after it |
 | `src/hooks/UseToday.js` | Today's date; checks it again when you come back to the app |
 | `src/screens/WorkoutScreen.jsx` | "Workout": keeps `chosen_date` |
 | `src/components/WorkoutExerciseCard.jsx` | One exercise of the workout, with its sets |
@@ -676,15 +683,18 @@ A new file goes in the folder of its subject. Only what starts the app stays in 
 | `src/components/ProgressChart.jsx` | A line or bar chart over time; the only file that uses Recharts |
 | `src/components/HistoryList.jsx` | Dates and their texts, the newest first; keeps `shown_count` |
 | `src/components/StatTiles.jsx` | Numbers side by side, with their names |
-| `src/screens/FriendsScreen.jsx` | "Friends": requests, and the list of friends |
+| `src/screens/FriendsScreen.jsx` | "Friends": requests, and the list of friends; keeps `open_id` |
+| `src/components/FriendProgress.jsx` | The highlights of one friend: a chart, and what went up the most |
+| `src/components/FriendPlan.jsx` | The plan of one friend; copies a day or the week to yours |
 | `src/online/Friends.js` | Asks the database for your friends, and changes them |
-| `src/screens/SettingsScreen.jsx` | "Settings": language, backup and logs |
+| `src/screens/SettingsScreen.jsx` | "Settings": account, language and logs |
 | `src/screens/PlansScreen.jsx` | "Plans": keeps `chosen_day` and `is_adding` |
-| `src/components/DayPicker.jsx` | The 7 days, with or without dates; a dot in the ones with exercises |
+| `src/components/DayPicker.jsx` | The 7 days, with or without dates; a dot in the ones with exercises (yours or of a friend) |
 | `src/components/PlanExerciseRow.jsx` | One exercise of a day: sets, reps (or seconds), order and "Remove" |
 | `src/components/NumberStepper.jsx` | A number with - and +, from 1 to `highest` |
 | `src/components/OwnExerciseForm.jsx` | Creates, changes and deletes an exercise of yours |
 | `src/components/ScreenFrame.jsx` | What every screen has: the top bar (title, subtitle, action) and the part that scrolls |
+| `src/components/OneLineText.jsx` | A text of one line; if it does not fit, a tap shows the rest |
 | `src/components/FoldRow.jsx` | A row that opens with a tap and closes the one that was open |
 | `src/components/SwipeScreens.jsx` | Sideways scroll; calls `onTabInView` |
 | `src/components/TabBar.jsx` | Bar at the bottom; calls `onTabTap` |

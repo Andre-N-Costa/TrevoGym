@@ -668,30 +668,7 @@ test("dates: read and written back the same, every day of 3 years", () => {
   assert.equal(app.getFullDateText("2026-12-05"), "05/12/2026");
 });
 
-// ---------- Step 6: settings and backup ----------
-
-// Plans, workouts and an exercise of yours, to see if a backup loses something
-function makeFullData() {
-  const workout_sets = [];
-  const date = new Date(2024, 0, 1, 12);
-  for (let count = 0; count < 500; count++) {
-    for (const set of [1, 2, 3]) workout_sets.push(makeSet(app.getDateKey(date), set, count / 4, 10));
-    date.setDate(date.getDate() + 2);
-  }
-  return {
-    account: null,
-    unsent_changes: {},
-    closed_account_id: null,
-    plan_exercises: app.week_days.map((day) => ({ day, exerciseId: "own_1", sets: 3, reps: 10 })),
-    own_exercises: [
-      makeOwnExercise("own_1", 'Máquina "nova" <b> 💪', "chest"),
-      { ...makeOwnExercise("own_2", "Zebra", "biceps"), isDeleted: true },
-      { ...makeOwnExercise("own_3", "Prancha", "abdominals"), isTimed: true },
-    ],
-    workout_sets,
-    language: "en",
-  };
-}
+// ---------- Step 6: settings ----------
 
 test("language: every text changes at once, and is saved", () => {
   emptyApp();
@@ -705,64 +682,91 @@ test("language: every text changes at once, and is saved", () => {
   assert.equal(app.formatNumber(62.5), "62,5");
 });
 
-test("backup: everything comes back the same after losing the data", async () => {
-  const full_data = makeFullData();
-  app.useAppData.setState(full_data);
-  const backup_text = app.makeBackupText();
-  for (let count = 0; count < 5; count++) {
-    emptyApp();
-    app.changeLanguage("pt");
-    await app.loadBackup(app.readBackupText(backup_text));
-    assert.deepEqual(getData(), { ...full_data, language: "pt" }); // the one of this device
-    assert.deepEqual(readSavedData(), { ...full_data, language: "pt" });
-    assert.deepEqual(JSON.parse(app.makeBackupText()), JSON.parse(backup_text));
-  }
-  assert.equal(findExercises("maquina nova", "")[0].id, "own_1"); // the search has it too
-  assert.equal(findExercises("zebra", "").length, 0);
-  app.changeLanguage("pt");
-});
+// ---------- Step 8: the progress of a friend ----------
 
-test("backup: one of version 1 is updated", async () => {
+test("friend: the exercises a friend created are only used for the workouts of that friend", () => {
   emptyApp();
-  const old_plan = [{ day: 1, exerciseId: "Pullups", sets: 3, reps: 10 }];
-  const state = { plan_exercises: old_plan, own_exercises: [], workout_sets: [] };
-  await app.loadBackup(app.readBackupText(JSON.stringify({ version: 1, state })));
-  assert.equal(getData().plan_exercises[0].day, 0); // Monday
+  app.saveOwnExercise(makeOwnExercise("own_1", "Mine", "chest"));
+  const friend_exercises = [
+    { ...makeOwnExercise("own_1", "Theirs", "back"), isTimed: true }, // the same id as mine
+    { ...makeOwnExercise("own_2", "Deleted", "back"), isDeleted: true },
+  ];
+  assert.equal(getExercise("own_1").name, "Mine");
+  assert.equal(getExercise("own_1", friend_exercises).name, "Theirs");
+  assert.equal(getExercise("own_2", friend_exercises).name, "Deleted");
+  assert.equal(getExercise("own_2"), undefined);
+  assert.equal(getExercise("Barbell_Squat", friend_exercises).name, "Barbell Squat");
+  assert.equal(findExercises("theirs", "").length, 0);
+
+  // The highlights: only what went up, the biggest first, each one in its own unit
+  const makeSets = (exerciseId, ...values) =>
+    values.map(([weight, reps], index) => ({
+      ...makeSet(`2026-12-0${index + 1}`, 1, weight, reps),
+      exerciseId,
+    }));
+  const workout_sets = [
+    ...makeSets("Barbell_Squat", [50, 10], [70, 10], [60, 10]), // the last one counts: 60
+    ...makeSets("Pullups", [0, 8], [0, 10]),
+    ...makeSets("own_1", [0, 30], [0, 60]), // seconds
+    ...makeSets("Barbell_Curl", [20, 10], [15, 10]), // went down
+    ...makeSets("Barbell_Deadlift", [80, 10]), // only once
+    ...makeSets("Barbell_Shrug", [0, 10], [20, 10]), // there is no percent from 0
+    ...makeSets("unknown", [10, 10], [20, 10]),
+  ];
+  assert.deepEqual(
+    app.getHighlights(workout_sets.toReversed(), friend_exercises).map(Object.values),
+    [
+      ["own_1", "Theirs", "progress.seconds_count", 30, 60, 100],
+      ["Pullups", "Pullups", "progress.reps_count", 8, 10, 25],
+      ["Barbell_Squat", "Barbell Squat", "progress.kg", 50, 60, 20],
+    ],
+  );
+  assert.deepEqual(app.getHighlights([], []), []);
+  emptyApp();
 });
 
-test("backup: wrong files are refused and your data does not change", () => {
-  app.useAppData.setState(makeFullData());
-  const good_backup = JSON.parse(app.makeBackupText());
-  const data_before = structuredClone(getData());
+test("friend: copying a plan, 500 times at random, only changes the days you copy", () => {
+  emptyApp();
+  const friend_exercises = [1, 2, 3, 4].map((number) =>
+    makeOwnExercise(`own_${number}`, `Theirs ${number}`, "chest"),
+  );
+  app.saveOwnExercise(makeOwnExercise("own_1", "Already mine", "back"));
+  app.saveOwnExercise(makeOwnExercise("own_2", "Deleted by me", "back"));
+  app.deleteOwnExercise("own_2");
+  const ids = [...friend_exercises, ...all_exercises.slice(0, 20)].map(({ id }) => id);
+  const getRandom = (count) => Math.floor(Math.random() * count);
+  const getDay = (day) => getData().plan_exercises.filter((item) => item.day === day);
+  app.saveWorkoutSet(makeSet("2026-12-28", 1, 60, 10));
+  const workout_sets = getData().workout_sets;
 
-  // Each one changes a good backup into a wrong one
-  const mistakes = [
-    (backup) => { backup.version = app.data_version + 1; }, // made by a newer app
-    (backup) => { delete backup.version; },
-    (backup) => { delete backup.state; },
-    (backup) => { delete backup.state.workout_sets; },
-    (backup) => { backup.state.plan_exercises = {}; },
-    (backup) => { backup.state.plan_exercises[0].day = 7; },
-    (backup) => { backup.state.plan_exercises[0].sets = "3"; },
-    (backup) => { backup.state.plan_exercises.push(null); },
-    (backup) => { delete backup.state.own_exercises[0].name; },
-    (backup) => { backup.state.own_exercises[0].primaryMuscles = "chest"; },
-    (backup) => { backup.state.workout_sets[0].date = "28/12/2026"; },
-    (backup) => { backup.state.workout_sets[0].weight = null; },
-    (backup) => { backup.state.workout_sets[0].weight = -1; },
-    (backup) => { backup.state.workout_sets[0].reps = 2.5; },
-  ];
-  for (const makeMistake of mistakes) {
-    const backup = structuredClone(good_backup);
-    makeMistake(backup);
-    assert.throws(() => app.readBackupText(JSON.stringify(backup)), undefined, String(makeMistake));
+  for (let count = 0; count < 500; count++) {
+    const friend_plan = app.week_days.flatMap((day) =>
+      ids
+        .filter(() => getRandom(6) === 0)
+        .map((exerciseId) => ({ day, exerciseId, sets: 1 + getRandom(5), reps: 1 + getRandom(20) })),
+    );
+    const days = getRandom(4) === 0 ? app.week_days : [getRandom(7)];
+    const old_days = app.week_days.map(getDay);
+    const new_exercises = days.flatMap((day) =>
+      app.getDayExercises(friend_plan, day, friend_exercises),
+    );
+    app.copyPlanDays(days, new_exercises, friend_exercises);
+    for (const day of app.week_days) {
+      const expected = days.includes(day)
+        ? friend_plan.filter((item) => item.day === day)
+        : old_days[day];
+      assert.deepEqual(getDay(day), expected);
+    }
+    // Every exercise of the plan exists here, and none is twice
+    assert.ok(getData().plan_exercises.every((item) => getExercise(item.exerciseId)));
+    const own_ids = getData().own_exercises.map(({ id }) => id);
+    assert.equal(new Set(own_ids).size, own_ids.length);
   }
-  const good_text = JSON.stringify(good_backup);
-  for (const wrong_text of ["", "{", "null", "[]", "42", "<html>", good_text.slice(0, -1)]) {
-    assert.throws(() => app.readBackupText(wrong_text), undefined, wrong_text.slice(0, 20));
-  }
-  assert.deepEqual(getData(), data_before);
-  app.changeLanguage("pt");
+  assert.equal(getExercise("own_1").name, "Already mine");
+  assert.equal(getExercise("own_2").name, "Theirs 2"); // it came back
+  assert.equal(findExercises("theirs", "").length, 3);
+  assert.deepEqual(getData().workout_sets, workout_sets);
+  emptyApp();
 });
 
 // ---------- After the review: order, old dates and seconds ----------
@@ -969,7 +973,6 @@ test("logs: every change of the data writes one line, with its name", () =>
       ["workout: set removed", () => app.removeWorkoutSet("2026-12-28", "own_1", 1)],
       ["own exercise: deleted", () => app.deleteOwnExercise("own_1")],
       ["settings: language", () => app.changeLanguage("pt")],
-      ["backup: loaded", () => app.loadBackup(app.readBackupText(app.makeBackupText()))],
     ];
     for (const [, change] of changes) await change();
     await app.writeWarning("test: refused", { weight: "6o" });
@@ -1189,23 +1192,6 @@ test("online: the first time joins both, and the account wins in the same set", 
   assert.deepEqual(joined_data.workout_sets.map((item) => item.weight).sort(), [60, 99]);
   assert.equal(joined_data.plan_exercises.length, 1);
 });
-
-test("online: a backup loaded while signed in also takes out what it does not have", () =>
-  testSignedIn((getUnsent) => {
-    const backup = app.readBackupText(app.makeBackupText());
-    app.saveWorkoutSet(makeSet("2026-12-28", 1, 60, 8));
-    app.confirmSent(getUnsent());
-    app.loadBackup(backup);
-    assert.deepEqual(Object.values(getUnsent()).map((change) => change.is_removed), [true]);
-    assert.ok(getData().account, "the account closed");
-  }));
-
-test("online: the backup file has nothing of the account", () =>
-  testSignedIn(() => {
-    app.saveWorkoutSet(makeSet("2026-12-28", 1, 60, 8));
-    const backup_text = app.makeBackupText();
-    assert.ok(!backup_text.includes("example.com") && !backup_text.includes("unsent"));
-  }));
 
 test("online: an account of Firebase closes, and the data stays", async () => {
   const state = { ...makeOnlineTestData(), account: { id: "old", email: "a@example.com" } };

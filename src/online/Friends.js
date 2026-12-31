@@ -26,6 +26,12 @@ export async function updateFriends() {
   useFriendData.setState({ account_id, ...online_friends });
 }
 
+// Gives { plan_exercises, own_exercises, workout_sets } of a friend, or null if you are not
+// friends any more
+export function getFriendData(id) {
+  return callDatabase("get_friend_data", { friend_id: id });
+}
+
 // Gives "saved", "taken" (another person has it) or "invalid"
 export async function saveUsername(username) {
   const result = await callDatabase("set_username", { new_name: username });

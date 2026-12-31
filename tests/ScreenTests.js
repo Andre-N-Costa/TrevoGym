@@ -88,7 +88,7 @@ const findAll = (selector) => [...document.querySelectorAll(selector)];
 const find = (selector) => document.querySelector(selector);
 const getSearchField = () => find(".exercise_search input");
 // In Plans: "+ Add"; in the list of exercises: "Done"
-const getPlansButton = () => find(".screen:nth-child(2) .top_bar button");
+const getPlansButton = () => find(".screen:nth-child(2) .top_bar .pill");
 const getAreaMenu = () => find(".exercise_search select");
 const countRows = () => findAll(".exercise_search ~ .list .row").length;
 
@@ -194,6 +194,29 @@ const screen_tests = {
     writeInField(getSearchField(), "press");
     await wait(100);
     check(screen_element.scrollTop === 0, "the list is not at the top");
+  },
+
+  async "plans: the top bar keeps its size, and a tap shows all the muscles"() {
+    await openEmptyPlan();
+    const getButton = () => find(".screen:nth-child(2) .one_line_text");
+    const getHeight = () => find(".screen:nth-child(2) .top_bar").offsetHeight;
+    const setExercises = (...ids) =>
+      useAppData.setState({
+        plan_exercises: ids.map((exerciseId) => ({ day: 0, exerciseId, sets: 3, reps: 10 })),
+      });
+
+    setExercises("Barbell_Curl");
+    await waitUntil(() => getButton().textContent.includes(":"), "the muscles did not appear");
+    check(getButton().disabled, "a short text should not open");
+    const height = getHeight();
+    setExercises("Barbell_Deadlift", "Pullups", "Barbell_Curl", "Side_Lateral_Raise");
+    await waitUntil(() => !getButton().disabled, "a long text should open");
+    check(getHeight() === height, "the bar changed its size");
+    getButton().click();
+    await waitUntil(() => getHeight() > height, "the tap did not show the rest");
+    getButton().click();
+    await waitUntil(() => getHeight() === height, "the second tap did not hide it");
+    await openEmptyPlan();
   },
 
   async "search: Show more reaches the last exercise"() {
@@ -647,21 +670,6 @@ const screen_tests = {
     }
   },
 
-  async "backup: a good file replaces the data, a wrong one does not"() {
-    await openSettings();
-    check(find(".settings_card input[type=file]").offsetHeight === 0, "the file field is visible");
-    const good_set = makeSet("Barbell_Squat", 0, 77, 7);
-    const state = { plan_exercises: [], own_exercises: [], workout_sets: [good_set], language: "pt" };
-    chooseFile(JSON.stringify({ version: 2, state }));
-    await waitUntil(() => getSets().length === 1 && getSets()[0].weight === 77, "it was not loaded");
-    await waitUntil(() => find(".settings_card [role=status]"), "there is no message");
-    for (const wrong_text of ["", "{}", "[1]", JSON.stringify({ version: 99, state })]) {
-      chooseFile(wrong_text);
-      await waitUntil(() => find(".settings_card [role=status]")?.textContent.includes("ficheiro"), "no warning");
-      check(getSets().length === 1, "a wrong file changed the data");
-    }
-  },
-
   // Android
   async "back button: closes the form, then the list, 20 times, and nothing else"() {
     await openEmptyPlan();
@@ -691,17 +699,19 @@ const screen_tests = {
     check(useAppData.getState().own_exercises.length === 0, "it created an exercise");
   },
 
-  async "backup: shared, or downloaded when the phone cannot share it"() {
+  async "logs: shared, or downloaded when the phone cannot share them"() {
     await openSettings();
-    const export_button = find(".settings_card:has(input[type=file]) button.primary");
+    await writeLog("test: one file");
+    const file_count = (await readLogFiles()).length;
+    const export_button = findAll(".settings_card").at(-1).querySelector("button");
     let download_count = 0;
     const countDownload = () => (download_count += 1);
     const makeError = (name) => () => Promise.reject(new DOMException("test", name));
     const cases = [
       ["shared", () => true, () => Promise.resolve(), 0],
       ["closed by you", () => true, makeError("AbortError"), 0],
-      ["not allowed", () => true, makeError("NotAllowedError"), 1],
-      ["no share sheet", () => false, makeError("NotAllowedError"), 1],
+      ["not allowed", () => true, makeError("NotAllowedError"), file_count],
+      ["no share sheet", () => false, makeError("NotAllowedError"), file_count],
     ];
     await replaceWhile(HTMLAnchorElement.prototype, { click: countDownload }, async () => {
       for (const [case_name, canShare, share, expected_count] of cases) {
@@ -711,7 +721,7 @@ const screen_tests = {
           await wait(100);
         });
         check(download_count === expected_count, `${case_name}: ${download_count} downloads`);
-        check(!find(".settings_card [role=status]"), `${case_name}: it shows an error`);
+        check(!find(".settings_card [role=alert]"), `${case_name}: it shows an error`);
       }
     });
   },
@@ -812,15 +822,6 @@ async function openSettings() {
   useAppData.setState({ plan_exercises: [], own_exercises: [], workout_sets: [], language: "pt" });
   findAll(".tab_bar button")[4].click();
   await waitUntil(() => isTabInView(4), "the settings did not open");
-}
-
-// The same as choosing a file in the menu of the phone
-function chooseFile(file_text) {
-  const files = new DataTransfer();
-  files.items.add(new File([file_text], "copy.json"));
-  const file_input = find(".settings_card input[type=file]");
-  file_input.files = files.files;
-  file_input.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
 // Runs the test with some functions of the browser replaced, and puts them back

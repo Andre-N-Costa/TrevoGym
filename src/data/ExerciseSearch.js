@@ -104,8 +104,12 @@ function getWordsAndPairs(text) {
 // ---------- Search ----------
 
 // "Barbell_Squat" -> the exercise, or undefined if there is none with that id
-export function getExercise(exercise_id) {
-  return exercise_search.getStoredFields(exercise_id);
+//   friend_exercises   the ones a friend created, when the workouts are of that friend
+export function getExercise(exercise_id, friend_exercises = []) {
+  return (
+    friend_exercises.find((exercise) => exercise.id === exercise_id) ??
+    exercise_search.getStoredFields(exercise_id)
+  );
 }
 
 // First keeps the exercises of the chosen part, then searches the name in them.

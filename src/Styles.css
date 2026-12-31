@@ -101,6 +101,33 @@ button { touch-action: manipulation; } /* fast taps on + do not zoom the page */
 .top_bar_main { flex: 1; min-width: 0; }
 .top_bar h1 { margin: 0; font-size: 28px; line-height: 1.15; overflow-wrap: anywhere; }
 .subtitle { font-size: 15px; }
+
+/* One line, and the rest with a tap (OneLineText.jsx) */
+.one_line_text {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 100%;
+  margin: -12px 0; /* a bigger area to tap, without moving anything */
+  padding: 12px 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  text-align: left;
+}
+.one_line_text span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.one_line_text .icon { width: 18px; height: 20px; flex: none; }
+.one_line_text[aria-expanded="true"] span { white-space: normal; }
+.one_line_text[aria-expanded="true"] .icon { transform: rotate(90deg); }
+/* Open: the bar grows down, and the title stays where it was */
+.top_bar:has(.one_line_text[aria-expanded="true"]) { align-items: flex-start; padding-top: 16px; }
+
 .pill {
   flex: none;
   padding: 9px 14px;
@@ -346,6 +373,23 @@ button.round.active { background: var(--accent); color: var(--text-on-accent); }
 .friend .row_main { font-size: 16px; overflow-wrap: anywhere; }
 .friend button { flex: none; }
 .friend .username { font-size: 22px; }
+.friend .friend_name { /* all the space on the left of the button opens the friend */
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+  text-align: left;
+}
+.friend_name span { overflow-wrap: anywhere; }
+.friend_name .icon { width: 18px; flex: none; color: var(--accent); }
+.percent { color: var(--accent); }
 
 /* ---------- Your own exercises (OwnExerciseForm.jsx) ---------- */
 .own_exercise label, .account_form label, .friend_form label { display: block; color: var(--muted); font-size: 14px; }

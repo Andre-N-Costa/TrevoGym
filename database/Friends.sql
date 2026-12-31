@@ -8,6 +8,7 @@
 --   add_friend(name)       sends a request, or accepts the one that person sent you
 --   accept_friend(id)      accepts a request
 --   remove_friend(id)      removes a friend, refuses a request, or takes back yours
+--   get_friend_data(id)    the workouts and the plan of a friend
 --
 -- Nobody can read or change the table directly, only with these functions. They are
 -- "security definer" (the rights of the owner of the database) because they need the line of
@@ -111,13 +112,25 @@ language sql security definer set search_path = public as $$
   where (from_id, to_id) in ((auth.uid(), friend_id), (friend_id, auth.uid()));
 $$;
 
+-- What your friends see of you: your workouts, your plan, and the exercises you created.
+-- Never your email. null = you are not friends (or not yet).
+create or replace function get_friend_data(friend_id uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select get_data_of(friend_id)
+  from friendships
+  where is_accepted
+    and (from_id, to_id) in ((auth.uid(), friend_id), (friend_id, auth.uid()));
+$$;
+
 -- ---------- Who can use them: only who is signed in ----------
 
 revoke execute
-  on function set_username, get_friends, add_friend, accept_friend, remove_friend
+  on function set_username, get_friends, add_friend, accept_friend, remove_friend,
+    get_friend_data
   from public, anon, authenticated;
 grant execute
-  on function set_username, get_friends, add_friend, accept_friend, remove_friend
+  on function set_username, get_friends, add_friend, accept_friend, remove_friend,
+    get_friend_data
   to authenticated;
 
 commit;

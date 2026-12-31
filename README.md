@@ -18,7 +18,7 @@ npm.cmd install
 Install the VS Code extension **Debugger for Firefox** (once). Then press **F5**: the app
 opens in Firefox, and the breakpoints you put in VS Code work.
 
-It is a separate Firefox, with its own data. To bring yours, use **Settings > Backup**.
+It is a separate Firefox, with its own data. To have yours there, sign in to your account.
 
 For the accounts, copy `.env.example`, name the copy `.env.local` and write the address and
 the key of your Supabase project in it (see below). Without it, the app works, but only
@@ -79,11 +79,12 @@ Supabase sends up to 30 of these an hour, and Gmail about 500 a day.
 
 ### Copies of the database
 
-GitHub saves one every day, and keeps the last 7 (`.github/workflows/backup.yml`). It only starts when that file is
-in `main`, and needs two secrets, in **Settings > Secrets and variables > Actions**:
+GitHub saves one every day, and keeps the last 7 (`.github/workflows/backup.yml`). It only
+starts when that file is in `main`, and needs two secrets, in **Settings > Secrets and
+variables > Actions**:
 
-- `DATABASE_URL`: in Supabase, **Connect > Direct > Session pooler**, with the password of the database
-  in place of `[YOUR-PASSWORD]`. If you do not have it, make another one in **Database >
+- `DATABASE_URL`: in Supabase, **Connect > Direct > Session pooler**, with the password of
+  the database in place of `[YOUR-PASSWORD]`. If you do not have it, make another one in **Database >
   Settings**, only with letters and numbers. The app does not use it.
 - `BACKUP_PASSWORD`: a long password that you invent. Keep it outside GitHub too, because
   without it nobody can open the copies.
@@ -128,7 +129,7 @@ To try the finished app on your PC first: `npm.cmd run build`, then
 2. Open it from the new icon, once with internet. After that it works without it.
 
 Install it before you write down workouts: the iPhone keeps the data of Safari and the
-data of the installed app apart. To move them, use **Settings > Backup** in the app.
+data of the installed app apart. To have them in both, use an account.
 
 ## Install it on Android
 
@@ -136,8 +137,8 @@ data of the installed app apart. To move them, use **Settings > Backup** in the 
    **Install**.
 2. Open it from the new icon, once with internet. After that it works without it.
 
-To change from one phone to another, also between iPhone and Android, use an account or
-**Settings > Backup**. After a new version, open the app, close it and open it again.
+To change from one phone to another, also between iPhone and Android, use an account.
+After a new version, open the app, close it and open it again.
 
 ## Logs
 

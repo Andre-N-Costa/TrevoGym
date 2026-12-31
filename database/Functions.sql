@@ -3,10 +3,11 @@
 --
 --   get_exercises(...)     gives the exercises of the app, also without an account
 --   get_my_data()          gives everything of the account, in the shape the app uses
+--   get_data_of(person)    the same for any person: Friends.sql uses it too
 --   save_my_data(changes)  saves what changed, all or nothing
 --   delete_my_account()    deletes the account and, by "cascade", everything it has
 --
--- The rules of Tables.sql also apply inside the first three: nobody gets the data of others.
+-- The rules of Tables.sql also apply inside the first four: nobody gets the data of others.
 
 begin;
 
@@ -41,8 +42,9 @@ language sql stable set search_path = public as $$
   from list where md5(exercises::text) <> known_version;
 $$;
 
--- null = this account no longer exists
-create or replace function get_my_data() returns jsonb
+-- Everything of one person, or null if there is no such account. The rules of Tables.sql
+-- still apply: when the app asks, it only works for who is asking.
+create or replace function get_data_of(person_id uuid) returns jsonb
 language sql stable set search_path = public as $$
   select jsonb_build_object(
     'own_exercises', (
@@ -51,24 +53,29 @@ language sql stable set search_path = public as $$
         'primaryMuscles', primary_muscles, 'secondaryMuscles', secondary_muscles,
         'isTimed', is_timed, 'isDeleted', is_deleted
       ) order by id), '[]')
-      from exercises where owner_id = auth.uid()
+      from exercises where owner_id = person_id
     ),
     'plan_exercises', (
       select coalesce(jsonb_agg(jsonb_build_object(
         'day', day, 'exerciseId', code, 'sets', sets, 'reps', reps
       ) order by day, position), '[]')
       from plan_exercises join exercises on exercises.id = exercise_id
-      where user_id = auth.uid()
+      where user_id = person_id
     ),
     'workout_sets', (
       select coalesce(jsonb_agg(jsonb_build_object(
         'date', date, 'exerciseId', code, 'set', set_number, 'weight', weight, 'reps', reps
       ) order by date, code, set_number), '[]')
       from workout_sets join exercises on exercises.id = exercise_id
-      where user_id = auth.uid()
+      where user_id = person_id
     )
   )
-  from users where id = auth.uid();
+  from users where id = person_id;
+$$;
+
+create or replace function get_my_data() returns jsonb
+language sql stable set search_path = public as $$
+  select get_data_of(auth.uid());
 $$;
 
 -- ---------- Saving ----------
@@ -152,11 +159,12 @@ $$;
 -- ---------- Who can use them: signed in, and get_exercises also signed out ----------
 
 revoke execute
-  on function add_user, get_exercises, get_my_data, get_exercise_id, save_my_data,
-    delete_my_account
+  on function add_user, get_exercises, get_data_of, get_my_data, get_exercise_id,
+    save_my_data, delete_my_account
   from public, anon, authenticated;
 grant execute on function get_exercises to anon, authenticated;
-grant execute on function get_my_data, get_exercise_id, save_my_data, delete_my_account
+grant execute
+  on function get_data_of, get_my_data, get_exercise_id, save_my_data, delete_my_account
   to authenticated;
 
 commit;

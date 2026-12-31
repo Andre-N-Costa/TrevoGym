@@ -1,13 +1,14 @@
 // PlansScreen.jsx: the "Plans" screen, with the plan of the week.
 //
 //   Plans                   + Add   opens ExerciseList in place of the plan
-//   Monday: Chest, Triceps
+//   Monday: Chest, Triceps         always one line: a tap shows the rest (OneLineText)
 //   Mon Tue Wed Thu Fri Sat Sun     DayPicker: chooses the day
 //   [ exercises of that day ]       one PlanExerciseRow each
 
 import { useState } from "react";
 import DayPicker from "../components/DayPicker.jsx";
 import ExerciseList from "../components/ExerciseList.jsx";
+import OneLineText from "../components/OneLineText.jsx";
 import PlanExerciseRow from "../components/PlanExerciseRow.jsx";
 import ScreenFrame from "../components/ScreenFrame.jsx";
 import { addPlanExercise, removePlanExercise, useAppData } from "../data/AppData.js";
@@ -49,9 +50,15 @@ export default function PlansScreen() {
     <ScreenFrame
       title={getText("tab.plans")}
       subtitle={
-        day_exercises.length === 0
-          ? day_name
-          : getText("plans.works", day_name, getMuscleNames(day_muscles))
+        // key: another day starts closed again
+        <OneLineText
+          key={chosen_day}
+          text={
+            day_exercises.length === 0
+              ? day_name
+              : getText("plans.works", day_name, getMuscleNames(day_muscles))
+          }
+        />
       }
       action={
         <button className="pill" type="button" onClick={() => setIsAdding(true)}>

@@ -19,7 +19,7 @@ export default function ExerciseProgress({ workout_sets }) {
   const [chosen_id, setChosenId] = useState(""); // "" = the last one you did
   const [chosen_metric, setChosenMetric] = useState("max_weight");
 
-  const done_ids = getDoneExerciseIds(workout_sets).filter(getExercise);
+  const done_ids = getDoneExerciseIds(workout_sets).filter((id) => getExercise(id));
   if (done_ids.length === 0) return null;
   const exercise_id = done_ids.includes(chosen_id) ? chosen_id : done_ids[0];
   const workouts = getExerciseWorkouts(workout_sets, exercise_id);

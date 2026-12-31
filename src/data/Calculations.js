@@ -6,9 +6,11 @@ import { getDateKey, getWeekDay, readDateKey, week_days } from "../texts/TextFor
 
 // The exercises of one day of the plan, without the ones that a newer list of
 // exercises no longer has
-export function getDayExercises(plan_exercises, day) {
+//   friend_exercises   the ones a friend created, when it is the plan of that friend
+export function getDayExercises(plan_exercises, day, friend_exercises) {
   return plan_exercises.filter(
-    (plan_exercise) => plan_exercise.day === day && getExercise(plan_exercise.exerciseId),
+    (plan_exercise) =>
+      plan_exercise.day === day && getExercise(plan_exercise.exerciseId, friend_exercises),
   );
 }
 
@@ -142,6 +144,26 @@ export function getDoneExerciseIds(workout_sets) {
   return Object.keys(last_dates).sort((first, second) =>
     last_dates[second].localeCompare(last_dates[first]),
   );
+}
+
+// The exercises that went up the most since the first workout, in percent, because kg, reps
+// and seconds cannot be compared. Each one by its first metric (getMetrics).
+//   [{ id: "Barbell_Squat", name: "Barbell Squat", unit_key: "progress.kg",
+//      first: 50, last: 60, percent: 20 }]
+export function getHighlights(workout_sets, friend_exercises) {
+  return getDoneExerciseIds(workout_sets)
+    .filter((id) => getExercise(id, friend_exercises))
+    .map((id) => {
+      const { name, isTimed } = getExercise(id, friend_exercises);
+      const workouts = getExerciseWorkouts(workout_sets, id);
+      const has_weight = workouts.some(({ sets }) => sets.some((item) => item.weight > 0));
+      const [{ unit_key, getValue }] = getMetrics(Boolean(isTimed), has_weight);
+      const first = getValue(workouts[0].sets);
+      const last = getValue(workouts.at(-1).sets);
+      return { id, name, unit_key, first, last, percent: Math.round((last / first - 1) * 100) };
+    })
+    .filter(({ first, percent }) => first > 0 && percent > 0) // from 0 kg there is no percent
+    .sort((one, other) => other.percent - one.percent);
 }
 
 // Every workout with that exercise, the oldest first:
