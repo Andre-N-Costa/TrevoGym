@@ -46,9 +46,17 @@ async function getData(answer) {
   return data;
 }
 
+// Where the links of the emails open: this app, also when it is not at the start of the
+// address (.../TrevoGym/). Supabase only accepts the ones in its "Redirect URLs".
+const getAppAddress = () => window.location.origin + window.location.pathname;
+
 export async function createAccount(email, password) {
   const { user, session } = await getData(
-    supabase.auth.signUp({ email, password }),
+    supabase.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: getAppAddress() },
+    }),
   );
   // Only if "Confirm email" is on, in Supabase
   if (!session)
@@ -102,7 +110,7 @@ export async function deleteAccount(password) {
 
 // The link of the email opens the app again (is_password_link, in SupabaseProject.js)
 export async function sendNewPasswordEmail(email) {
-  const redirectTo = window.location.origin + window.location.pathname;
+  const redirectTo = getAppAddress();
   await getData(supabase.auth.resetPasswordForEmail(email, { redirectTo }));
   writeLog("account: password email asked");
 }

@@ -11,7 +11,7 @@ import { getText } from "../texts/TextProperties.js";
 
 export default function ProgressScreen() {
   const workout_sets = useAppData((data) => data.workout_sets);
-
+  throw new Error("test error");
   return (
     <ScreenFrame title={getText("tab.progress")}>
       {workout_sets.length === 0 ? (

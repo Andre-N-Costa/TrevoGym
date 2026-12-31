@@ -77,6 +77,21 @@ see its address.
 
 Supabase sends up to 30 of these an hour, and Gmail about 500 a day.
 
+### The email with the logs
+
+When a screen fails, the app can send its logs to the Gmail account of the app. The address
+and the password stay in Supabase, because this repository is public. Only once:
+
+1. **SQL Editor**: run `database/Logs.sql`. It allows at most 20 of these emails a day.
+2. **Edge Functions > Deploy a new function > Via Editor**: give it the name `send-logs`,
+   put all of `database/SendLogs.js` in place of the example, and press **Deploy function**.
+3. **Edge Functions > Secrets**: add `GMAIL_ADDRESS` (the Gmail account of the app,
+   which sends them to itself) and `GMAIL_APP_PASSWORD` (an
+   [app password](https://myaccount.google.com/apppasswords) of it, without spaces).
+
+When `SendLogs.js` changes, paste it there again. If an email does not arrive, the reason is
+in **Edge Functions > send-logs > Logs**.
+
 ### Copies of the database
 
 GitHub saves one every day, and keeps the last 7 (`.github/workflows/backup.yml`). It only
@@ -142,9 +157,9 @@ After a new version, open the app, close it and open it again.
 
 ## Logs
 
-The app writes what happens in it, and every error, to one file per day, and keeps the
-last 7 days. To see them: **Settings > Logs > Save the logs**. The iPhone needs iOS 26
-or newer for this.
+The app writes what happens in it, and every error, to one file per day, as it happens, and
+keeps the last 7 days. The iPhone needs iOS 26 or newer for this. When a screen fails, it
+shows **Send the logs**, and they arrive in the Gmail account of the app.
 
 On your PC, with F5, they also appear in the **Terminal** of VS Code as they happen. Below
 each event are the files and lines of the code that made it: Ctrl + click opens them.

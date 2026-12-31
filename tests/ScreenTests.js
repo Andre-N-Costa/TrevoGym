@@ -9,6 +9,7 @@
 
 import { useAppData } from "../src/data/AppData.js";
 import { readLogFiles, writeLog } from "../src/logs/Log.js";
+import { sendLogs } from "../src/online/LogEmail.js";
 import { getDateKey, getWeekDay } from "../src/texts/TextFormat.js";
 import { app_version } from "../src/Version.js";
 
@@ -699,35 +700,8 @@ const screen_tests = {
     check(useAppData.getState().own_exercises.length === 0, "it created an exercise");
   },
 
-  async "logs: shared, or downloaded when the phone cannot share them"() {
-    await openSettings();
-    await writeLog("test: one file");
-    const file_count = (await readLogFiles()).length;
-    const export_button = findAll(".settings_card").at(-1).querySelector("button");
-    let download_count = 0;
-    const countDownload = () => (download_count += 1);
-    const makeError = (name) => () => Promise.reject(new DOMException("test", name));
-    const cases = [
-      ["shared", () => true, () => Promise.resolve(), 0],
-      ["closed by you", () => true, makeError("AbortError"), 0],
-      ["not allowed", () => true, makeError("NotAllowedError"), file_count],
-      ["no share sheet", () => false, makeError("NotAllowedError"), file_count],
-    ];
-    await replaceWhile(HTMLAnchorElement.prototype, { click: countDownload }, async () => {
-      for (const [case_name, canShare, share, expected_count] of cases) {
-        download_count = 0;
-        await replaceWhile(navigator, { canShare, share }, async () => {
-          export_button.click();
-          await wait(100);
-        });
-        check(download_count === expected_count, `${case_name}: ${download_count} downloads`);
-        check(!find(".settings_card [role=alert]"), `${case_name}: it shows an error`);
-      }
-    });
-  },
-
   // Logs
-  async "logs: 100 fast taps and an error are in the file of today, and the button saves it"() {
+  async "logs: 100 fast taps and an error are in the file of today"() {
     await openWorkout();
     const console_lines = [];
     const log = (text) => text.includes(" workout: ") && console_lines.push(text);
@@ -740,15 +714,8 @@ const screen_tests = {
     });
     check(console_lines.length === 100, `${console_lines.length} lines in the console`);
     window.dispatchEvent(new ErrorEvent("error", { error: new Error("test error") }));
-    await openSettings();
-    let shared_files = [];
-    const canShare = () => true;
-    const share = async ({ files }) => (shared_files = files);
-    await replaceWhile(navigator, { canShare, share }, async () => {
-      findAll(".settings_card button").at(-1).click();
-      await waitUntil(() => shared_files.length > 0, "nothing was shared");
-    });
-    const today_file = shared_files.at(-1);
+    await writeLog("test: after the error");
+    const today_file = (await readLogFiles()).at(-1);
     check(today_file.name === `log-${getOldDate(0)}.txt`, `the file is ${today_file.name}`);
     const event_lines = (await today_file.text()).match(/^\d.* (workout|app: error).*$/gm);
     const last_lines = event_lines.slice(-101);
@@ -795,7 +762,7 @@ const screen_tests = {
     await waitUntil(() => isTabInView(1), "the plans did not open");
   },
 
-  async "logs: when they cannot be written, the app works and the button says so"() {
+  async "logs: when they cannot be written, the app works and says that there are none"() {
     await writeLog("test: before");
     const console_warn = console.warn;
     console.warn = () => {};
@@ -805,15 +772,44 @@ const screen_tests = {
         await openWorkout();
         find(".set_row .round").click();
         await waitUntil(() => getSets().length === 1, "the set was not saved");
-        await openSettings();
-        findAll(".settings_card button").at(-1).click();
-        await waitUntil(() => find(".settings_card [role=alert]"), "it does not say so");
+        const message_key = await sendLogs();
+        check(message_key === "error.logs_missing", `it says ${message_key}`);
       });
     } finally {
       console.warn = console_warn;
     }
     const files = await readLogFiles();
     check(files.length === 1, `${files.length} files`);
+  },
+
+  async "logs: they are sent by email, and it says when they could not"() {
+    await writeLog("test: to send");
+    const requests = [];
+    const makeFetch = (status) => async (address, options) => {
+      requests.push({ address: String(address), body: options.body });
+      return Response.json({ message: "test" }, { status });
+    };
+    const console_warn = console.warn;
+    console.warn = () => {};
+    try {
+      for (const [status, expected_key] of [
+        [200, "error.logs_sent"],
+        [429, "error.logs_not_sent"],
+        [500, "error.logs_not_sent"],
+      ]) {
+        await replaceWhile(window, { fetch: makeFetch(status) }, async () => {
+          const message_key = await sendLogs();
+          check(message_key === expected_key, `${status}: ${message_key}`);
+        });
+      }
+    } finally {
+      console.warn = console_warn;
+    }
+    const { address, body } = requests.find((request) => request.address.includes("/functions/"));
+    check(address.endsWith("/functions/v1/send-logs"), `it went to ${address}`);
+    const today_file = JSON.parse(body).files.at(-1);
+    check(today_file.name === `log-${getOldDate(0)}.txt`, `the file is ${today_file.name}`);
+    check(today_file.text.includes("test: to send"), "the event is not there");
   },
 };
 

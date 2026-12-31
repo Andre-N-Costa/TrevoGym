@@ -16,7 +16,7 @@
 // The first event of a day creates its file, and deletes the ones that are not of
 // the last 7 days. "logs" is a folder that the browser keeps only for this app
 // (https://developer.mozilla.org/docs/Web/API/File_System_API/Origin_private_file_system).
-// No other app opens it, so Settings has a button that saves the files outside.
+// No other app opens it. The way out is "Send the logs", in ErrorScreen.jsx.
 //
 // While developing (F5), the same text is in the console of the browser, and Vite
 // sends it to the terminal of VS Code (forwardConsole, in vite.config.js).
@@ -85,7 +85,7 @@ async function addEvent(level, event_name, details, source_error) {
 }
 
 // The files of the last days, the oldest first. They are copies, because the ones in
-// the folder can change while you choose where to save them.
+// the folder can change while they are sent.
 export function readLogFiles() {
   return useFolder(async (folder) => {
     const file_names = (await Array.fromAsync(folder.keys())).sort();

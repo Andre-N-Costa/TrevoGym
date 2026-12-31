@@ -12,7 +12,7 @@ Update this file with every code change.
 | 3 | Plans: a weekly plan, with exercises picked from the list, and your own exercises | built |
 | 4 | Workout: sets, reps and weights of today or of an older day of this week, from the plan | built |
 | 5 | Progress: charts and stats | built |
-| 6 | Settings (language, logs), publish, install on the iPhone and on Android, open without internet | built |
+| 6 | Settings (language), logs, publish, install on the iPhone and on Android, open without internet | built |
 | 7 | Accounts and online data | built |
 | 8.1 | Friends: requests, accept, refuse, remove | built |
 | 8.2 | See the progress of a friend | built |
@@ -155,7 +155,6 @@ item there and its text `progress.<name>` in both languages.
 <SettingsScreen>
   ├─ AccountCard     sign in, create, sign out, delete (Account.js)
   ├─ LanguageCard    changeLanguage("en") -> AppData.js
-  ├─ LogCard         readLogFiles (Log.js) -> saveFiles (FileShare.js)
   └─ "Version 1.0"   app_version (Version.js), the only place with this number
 ```
 
@@ -194,7 +193,6 @@ It is the same app and the same code. Only this is different:
 | Name and icon | `index.html` | the manifest, in `vite.config.js` |
 | Installed app | also draws behind the clock (`100lvh`) | starts below the clock (`100dvh`) |
 | Back button | there is none | closes the list or the form (`UseBackButton.js`) |
-| Save the logs | share sheet | a download, if it cannot share the file |
 | Safari or Chrome, and the installed app | each one has its data | the same data |
 
 A new component that opens on top of a screen needs `useBackButton(onClose)`.
@@ -408,7 +406,7 @@ Ana taps "See the plan", and then "Copy Monday to my plan"
 
 An error while React draws a screen would leave the whole app blank. `ErrorScreen.jsx` is
 around each screen and around the app: it writes the error in the logs and shows "Start
-again", which opens the app again. The data is already saved in the phone. The errors of a
+again", which opens the app again, and "Send the logs". The data is already saved in the phone. The errors of a
 tap do not need it: the screen stays, and they go to the logs (`startLog`).
 
 ## Logs
@@ -436,8 +434,8 @@ place opens that line. In a file that came from a phone, look at the version in 
 | Level | Function | Events |
 | --- | --- | --- |
 | `INFO` | `writeLog` | Every change of the data (`changeData`, in `AppData.js`); app opened, left and opened again; the tab where you stopped |
-| `WARN` | `writeWarning` | What the app refused: a wrong number in a set; files that the phone cannot share |
-| `ERROR` | `writeError` | Every error that no other part of the code takes care of (`startLog`); data that could not be read; files that could not be made |
+| `WARN` | `writeWarning` | What the app refused: a wrong number in a set; logs that could not be sent |
+| `ERROR` | `writeError` | Every error that no other part of the code takes care of (`startLog`); data that could not be read |
 
 To add an event, call `writeLog("area: what happened", { details })`; the places are added
 alone. A new function that changes the data only needs to use `changeData`.
@@ -459,16 +457,26 @@ works without internet.
 
 The folder is private: the browser keeps it for this app only
 ([origin private file system](https://developer.mozilla.org/docs/Web/API/File_System_API/Origin_private_file_system)),
-and no other app opens it, not even Files on the iPhone. The way out is the button in
-Settings, which shares or downloads the files. Nothing is sent to the internet.
+and no other app opens it, not even Files on the iPhone. The way out is "Send the logs", in
+the screen of an error. Nothing is sent without that tap:
+
+```
+tap "Send the logs"
+  ErrorScreen -> sendLogs (LogEmail.js): a copy of each file
+    -> send-logs, in Supabase (database/SendLogs.js)
+         -> are they logs? allow_log_email (Logs.sql): at most 20 a day, from everybody
+         -> the Gmail account of the app, with one file for each day
+```
+
+The app is public, so the address and the password are not in it: they are secrets of
+Supabase, and only `send-logs` reads them.
 
 With F5, the same text is also in the **Terminal** of VS Code, as it happens: `Log.js`
 writes it in the console of the browser, and Vite sends that console there
 (`forwardConsole`, in `vite.config.js`). Vite also shows the code around each error. The
 published app writes only to the files.
 
-They are `.txt` because Chrome on Android does not share `.log` files. The iPhone needs
-iOS 26 or newer; without it, the app works the same, only without logs.
+The iPhone needs iOS 26 or newer; without it, the app works the same, only without logs.
 
 ## Exercises
 
@@ -586,9 +594,6 @@ choose "Volume" in Progress
 choose "English" in Settings
   LanguageCard: changeLanguage("en") -> App gets the new language -> every text changes
 
-tap "Save the logs" in Settings
-  LogCard: readLogFiles() -> a copy of each file -> saveFiles(files) -> share sheet or downloads
-
 type a name while a body part is chosen
   ExerciseList: hidden_count = found in the whole body - found in that part
     -> more than 0: the button "9 more in the whole body" appears
@@ -668,7 +673,7 @@ A new file goes in the folder of its subject. Only what starts the app stays in 
 | `src/components/AccountCard.jsx` | The "Account" part of Settings |
 | `src/logs/Log.js` | `writeLog`, `writeWarning` and `writeError`: what happens in the app, in one file per day; keeps 7 days |
 | `src/logs/CodePlace.js` | `getCodePlaces`: from an error to the files and lines of your code; used by the logs |
-| `src/data/FileShare.js` | `saveFiles`: files to the share sheet or to the downloads; used by the logs |
+| `src/online/LogEmail.js` | `sendLogs`: the logs to the Gmail account of the app, when a screen fails |
 | `src/texts/TextFormat.js` | Values turned into text: names of days and muscles, dates, numbers; also reads the numbers you type |
 | `src/data/Calculations.js` | Exercises of a day of the plan, sets of a date and of the last time, suggested set, weeks, `progress_metrics`; only reads the data |
 | `src/hooks/UseBackButton.js` | The back button of Android closes what is open |
@@ -687,7 +692,7 @@ A new file goes in the folder of its subject. Only what starts the app stays in 
 | `src/components/FriendProgress.jsx` | The highlights of one friend: a chart, and what went up the most |
 | `src/components/FriendPlan.jsx` | The plan of one friend; copies a day or the week to yours |
 | `src/online/Friends.js` | Asks the database for your friends, and changes them |
-| `src/screens/SettingsScreen.jsx` | "Settings": account, language and logs |
+| `src/screens/SettingsScreen.jsx` | "Settings": account and language |
 | `src/screens/PlansScreen.jsx` | "Plans": keeps `chosen_day` and `is_adding` |
 | `src/components/DayPicker.jsx` | The 7 days, with or without dates; a dot in the ones with exercises (yours or of a friend) |
 | `src/components/PlanExerciseRow.jsx` | One exercise of a day: sets, reps (or seconds), order and "Remove" |
